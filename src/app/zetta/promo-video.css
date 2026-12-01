@@ -158,19 +158,28 @@
 .hv-copy h1 { font-size: clamp(40px, 5.2vw, 80px); line-height: 1.08; }
 .hv-copy h1 span { white-space: nowrap; }
 
-/* Phones: the computer layout, scaled (promo-video.tsx sets width, height and scale). */
 .hv-fit { position: relative; overflow: hidden; }
-.hv.scaled { position: absolute; top: 0; left: 0; transform-origin: top left; flex-direction: row; align-items: center; min-height: 0; }
-.hv.scaled .hv-media { position: absolute; inset: 0; order: 0; height: auto; }
-.hv.scaled .hv-shade { display: block; }
-.hv.scaled .hv-copy { order: 0; padding: 40px 48px 120px; }
-.hv.scaled .hv-copy h1 { font-size: 78px; }
-.hv.scaled .lp-lead { font-size: 18px; margin: 0 0 28px; }
-.hv.scaled .lp-hero-actions, .hv.scaled .lp-proof { justify-content: flex-start; }
-.hv.scaled .pv-frame { height: auto; }
-.hv.scaled .pv-standin.hero .pv-stage { inset: 70px 3% 96px 47%; padding: 0; }
-.hv.scaled .pv-standin.hero .pv-bar { left: 47%; right: 3%; }
-.hv.scaled .pv-ai { grid-template-columns: auto auto 1fr; }
-.hv.scaled .pv-ai-core { display: grid; }
-.hv.scaled .pv-chapter span { display: flex; }
-.hv.scaled .pv-kpis b { font-size: 20px; }
+
+/* Phones and tablets (≤1024px only; computers keep the side-by-side hero above): the headline first, in type sized
+   for the screen, then the clip large and full width underneath. */
+@media (max-width: 1024px) {
+  .hv { flex-direction: column; align-items: stretch; min-height: 0; }
+  .hv-media { position: relative; inset: auto; order: 2; height: clamp(540px, 120vw, 720px); }
+  .hv .pv-standin.hero { height: auto; }
+  .hv.has-clip .hv-media { height: 56.25vw; min-height: 220px; }
+  .hv-shade { display: none; }
+  .hv-copy { order: 1; padding: 36px 20px 22px; text-align: center; }
+  .hv-copy .lp-hero-copy { max-width: 640px; margin: 0 auto; }
+  .hv-copy .lp-chip { font-size: 13px; }
+  .hv-copy h1 { margin: 18px 0 16px; font-size: clamp(34px, 8.4vw, 62px); line-height: 1.2; }
+  .hv-copy .lp-lead { margin: 0 auto 26px; max-width: 560px; font-size: clamp(15.5px, 2.2vw, 18px); line-height: 1.8; }
+  .hv-copy .lp-hero-actions { flex-direction: column; align-items: stretch; gap: 12px; max-width: 420px; margin: 0 auto; }
+  .hv-copy .lp-hero-actions .lp-btn { justify-content: center; width: 100%; }
+  .hv-copy .lp-hero-actions .lp-btn.primary { padding: 17px 24px; font-size: 17px; }
+  .hv-copy .lp-proof { flex-direction: column; align-items: center; gap: 8px; margin-top: 22px; font-size: 14px; }
+  /* the step's title over the animation, so each scene says what it shows */
+  .pv-standin.hero .pv-caption { display: grid; position: absolute; top: 22px; left: 0; right: 0; bottom: auto; width: auto; padding: 0 20px; gap: 4px; justify-items: center; text-align: center; z-index: 2; }
+  .pv-standin.hero .pv-caption p { display: none; }
+  .pv-standin.hero .pv-stage { inset: 92px 0 92px 0; padding: 12px; }
+  .pv-standin.hero .pv-bar { left: 12px; right: 12px; bottom: 14px; }
+}
