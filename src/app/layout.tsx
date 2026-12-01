@@ -18,6 +18,8 @@ import "./styles/profile.css";
 import "./styles/auth-future.css";
 import "./styles/themes.css";
 import "./styles/admin.css";
+import { DesktopViewport } from "@/components/desktop-viewport";
+import { FIT } from "@/lib/desktop-fit";
 export const metadata: Metadata = {
   title: "EliteFlow — Business Workspace",
   description: "ระบบจัดการธุรกิจ ลูกค้า บุคลากร โครงการ สต็อก และ ZettaFlow AI",
@@ -35,9 +37,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    // suppressHydrationWarning: the workspace adds class "desktop-fit" here before React loads (desktop-viewport.tsx).
+    // suppressHydrationWarning: phones and tablets get class "desktop-fit" here before React loads (desktop-viewport.tsx).
     <html lang="th" suppressHydrationWarning>
-      <body>{children}</body>
+      <body>
+        {/* Phones and tablets: computer layout scaled to fit, set before the first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: FIT }} />
+        <DesktopViewport />
+        {children}
+      </body>
     </html>
   );
 }

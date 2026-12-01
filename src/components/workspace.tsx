@@ -1,6 +1,5 @@
 "use client";
 import { SupportViewBanner } from "./support-view";
-import { DesktopViewport } from "./desktop-viewport";
 import type { SupportView } from "@/lib/support-view";
 import { Suspense, useState, useEffect, useCallback, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -354,12 +353,9 @@ type WorkspaceProps = { initialView?: string; product?: "elite" | "zetta" };
 // boundary around it for pages it prerenders.
 export function Workspace(props: WorkspaceProps) {
   return (
-    <>
-      <DesktopViewport />
-      <Suspense fallback={<div className="boot-screen" />}>
-        <WorkspaceView {...props} />
-      </Suspense>
-    </>
+    <Suspense fallback={<div className="boot-screen" />}>
+      <WorkspaceView {...props} />
+    </Suspense>
   );
 }
 
