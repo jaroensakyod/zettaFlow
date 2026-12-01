@@ -35,7 +35,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="th">
+    // suppressHydrationWarning: the workspace adds class "desktop-fit" here before React loads (desktop-viewport.tsx).
+    <html lang="th" suppressHydrationWarning>
       <body>{children}</body>
     </html>
   );

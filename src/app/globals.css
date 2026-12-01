@@ -8696,3 +8696,8 @@ a, button, input, select, textarea, label, [role="button"], [role="tab"] { touch
 }
 @keyframes ip-up { from { transform: translateY(100%); } }
 @keyframes ip-in { from { opacity: 0; transform: translateX(14px); } }
+
+/* Workspace on phones and tablets: laid out at computer width and scaled to fit (src/components/desktop-viewport.tsx);
+   no pinch or double-tap zoom. Only set on screens ≤1024px, so computers never get this class. */
+html.desktop-fit,
+html.desktop-fit body { touch-action: pan-x pan-y; }
