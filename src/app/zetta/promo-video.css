@@ -183,3 +183,12 @@
   .pv-standin.hero .pv-stage { inset: 92px 0 92px 0; padding: 12px; }
   .pv-standin.hero .pv-bar { left: 12px; right: 12px; bottom: 14px; }
 }
+
+/* Phones and tablets: the LINE demo (เบิกค่าใช้จ่าย / ขอลางาน / แจ้งยอดขาย …) replaces the promo clip under the headline;
+   the same demo further down the page is then hidden there. Computers: unchanged (clip in the hero, demo below). */
+.hv-mobile-media { display: none; }
+@media (max-width: 1024px) {
+  .hv-media { display: none; }
+  .hv-mobile-media { display: block; order: 2; padding: 6px 12px 36px; }
+  .ll-desktop-only { display: none; }
+}

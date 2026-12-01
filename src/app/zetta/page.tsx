@@ -183,7 +183,7 @@ export default async function LandingHome() {
 
       <main>
         <PromoStrip />
-        <HeroVideo>
+        <HeroVideo mobileMedia={<LineLive />}>
           <div className="lp-hero-copy">
             <span className="lp-chip"><Sparkles size={14} /> ระบบบริหารธุรกิจ ที่สั่งงานผ่าน LINE ได้ทั้งหมด</span>
             <h1>
@@ -233,7 +233,10 @@ export default async function LandingHome() {
               <p>ทุกเรื่องในแชทกลายเป็นข้อมูลในระบบที่ถูกต้อง มีเลขเอกสาร ผู้อนุมัติ หลักฐาน และ Dashboard ให้ผู้บริหารเห็นธุรกิจทั้งหมดเรียลไทม์</p>
             </article>
           </div>
-          <LineLive />
+          {/* Phones and tablets already see it in the hero. */}
+          <div className="ll-desktop-only">
+            <LineLive />
+          </div>
           <div className="lp-hero-actions center" style={{ marginTop: 36 }}>
             <Link href={SIGNUP} className="lp-btn primary">
               เริ่มใช้ฟรี เชื่อม LINE ใน 5 นาที <ArrowRight size={18} />

@@ -44,7 +44,7 @@ export function PromoVideo() {
  * Full-screen hero: the clip fills the first screen (muted, looping) with the headline and the free sign-up button
  * on top. Until the real clip exists, the animated stand-in plays on the right half.
  */
-export function HeroVideo({ children }: { children: ReactNode }) {
+export function HeroVideo({ children, mobileMedia }: { children: ReactNode; mobileMedia?: ReactNode }) {
   const yt = VIDEO_URL ? youtubeId(VIDEO_URL) : "";
   // Phones and tablets (≤1024px, promo-video.css): the headline on top, the clip large underneath. Computers: side by side.
   return (
@@ -68,6 +68,8 @@ export function HeroVideo({ children }: { children: ReactNode }) {
       </div>
       <div className="hv-shade" aria-hidden />
       <div className="hv-copy">{children}</div>
+      {/* Phones and tablets: this (the LINE demo) under the headline instead of the clip. */}
+      {mobileMedia && <div className="hv-mobile-media">{mobileMedia}</div>}
     </section>
     </div>
   );
