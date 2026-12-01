@@ -1978,3 +1978,37 @@
   .hd-sent-list button { grid-template-columns: 32px minmax(0, 1fr) auto; }
   .hd-sent .hd-chev { display: none; }
 }
+
+/* Phones and tablets (≤1024px only): the sponsored card (wider, 60%) and the clock + exchange rates (40%) share
+   the first row; the overview cards follow underneath. Computers keep the layout above. */
+@media (max-width: 1024px) {
+  .hd-top { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 10px; }
+  .hd-top > .hd-hello { grid-column: span 6; min-width: 0; }
+  .hd-top > .hd-kpis { display: contents; }
+  .hd-top > .hd-kpis-loading { grid-column: 1 / -1; }
+  .hd-top .hd-kc, .hd-top .hd-kpi-period { grid-column: span 5; order: 1; }
+  .hd-top .hd-kpi-period { grid-column: 1 / -1; }
+  .hd-top .hd-kpis-badge { display: none; }
+  .hd-top .hd-clockcard { grid-column: span 4; order: 0; min-width: 0; flex-direction: column; justify-content: center; gap: 8px; padding: 12px; }
+  .hd-top .hd-clock { gap: 3px; }
+  .hd-top .hd-clock-time { font-size: clamp(26px, 6.4vw, 40px); }
+  .hd-top .hd-clock-time small { margin-left: 3px; }
+  .hd-top .hd-clock-period { display: none; }
+  .hd-top .hd-fx { min-width: 0; padding: 6px 8px; }
+  .hd-top .hd-fx-head { font-size: 9.5px; overflow: hidden; text-overflow: ellipsis; }
+  .hd-top .hd-fx-row { grid-template-columns: 18px auto 1fr; gap: 5px; font-size: 12px; }
+  /* while the sponsored card shows, the greeting under it does not set the row height (the clock does) */
+  .hd-top > .hd-hello:has(.hd-hello-ads) { min-height: 168px; padding: 0; }
+  .hd-top > .hd-hello:has(.hd-hello-ads) > :not(.hd-hello-ads) { display: none; }
+  /* the sponsored card fits its narrower column */
+  .hd-top .hd-hello-ad-head { flex-wrap: wrap; gap: 4px 8px; padding-right: 34px; }
+  .hd-top .hd-hello-ad-head .hd-hello-ad-who { flex: 1 1 100%; order: 2; }
+  .hd-top .hd-hello-ad-who img, .hd-top .hd-hello-ad-who i { width: 26px; height: 26px; font-size: 11px; }
+  .hd-top .hd-hello-ad-who small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hd-top .hd-hello-ad-tag { padding: 2px 8px; font-size: 10.5px; }
+  .hd-top .hd-hello-ad { gap: 5px; padding: 12px 14px; }
+  .hd-top .hd-hello-ad strong { font-size: 14.5px; }
+  .hd-top .hd-hello-ad p { font-size: 12px; }
+  .hd-top .hd-hello-ad-cta { height: 30px; padding: 0 12px; font-size: 12.5px; }
+  .hd-top .hd-hello-ads .hd-hello-ad-dots { right: 14px; bottom: 12px; height: 30px; }
+}
