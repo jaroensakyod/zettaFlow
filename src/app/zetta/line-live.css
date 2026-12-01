@@ -166,7 +166,7 @@
 /* Phones and tablets (≤1024px; computers unchanged): "เข้าใจ EliteFlow ใน 5 นาที" in less room. The heading is smaller,
    and the three cards become slim rows: a tinted icon tile on the left, title and one short paragraph beside it. */
 @media (max-width: 1024px) {
-  .lp-live { padding-top: 40px; padding-bottom: 48px; }
+  .lp-live { padding-top: 40px; padding-bottom: 12px; }
   .lp-live .lp-head { margin-bottom: 18px; }
   .lp-live .lp-head h2 { margin: 8px 0 8px; font-size: clamp(24px, 6.2vw, 36px); line-height: 1.25; }
   .lp-live .lp-head h2 span { display: block; }

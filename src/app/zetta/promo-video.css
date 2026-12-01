@@ -191,4 +191,6 @@
   .hv-media { display: none; }
   .hv-mobile-media { display: block; order: 2; padding: 6px 12px 36px; }
   .ll-desktop-only { display: none; }
+  /* no empty band between เข้าใจ EliteFlow and CEO ON MOBILE */
+  .lp-mobile-show { padding-top: 24px; }
 }
