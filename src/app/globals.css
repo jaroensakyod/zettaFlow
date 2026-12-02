@@ -8696,3 +8696,19 @@ a, button, input, select, textarea, label, [role="button"], [role="tab"] { touch
 }
 @keyframes ip-up { from { transform: translateY(100%); } }
 @keyframes ip-in { from { opacity: 0; transform: translateX(14px); } }
+
+/* Business network (เครือข่ายธุรกิจ) on phones and tablets (≤1024px only; computers unchanged):
+   - the top bar scrolls away with the page instead of staying over the posts;
+   - every poster's name sits on one line: follow is a round icon button (+ / ✓), long names end with "…". */
+@media (max-width: 1024px) {
+  .workspace-body:has(.li) > .topnav { position: relative; top: auto; }
+  .li-post-head { gap: 8px; }
+  .li-post-head .li-profile-link .pres,
+  .li-post-head .li-profile-link .pres > * { width: 42px !important; height: 42px !important; }
+  .li-post-who { min-width: 0; }
+  .li-post-who .li-name-link { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+  .li-post-head .li-follow { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; gap: 0; font-size: 0; border-radius: 50%; background: var(--accent-soft); }
+  .li-post-head .li-follow.on { background: var(--th-tint, #f1eff8); }
+  .li-post-head .li-follow.li-message { background: none; }
+  .li-post-head .li-post-menu .icon-button { width: 30px; height: 32px; }
+}
