@@ -8782,3 +8782,16 @@ a, button, input, select, textarea, label, [role="button"], [role="tab"] { touch
   .flow-panel { left: auto; right: 16px; width: min(440px, calc(100vw - 32px)); height: min(720px, calc(var(--flow-vvh, 100dvh) - 48px)); top: calc(var(--flow-vvt, 0px) + var(--flow-vvh, 100dvh) - min(720px, calc(var(--flow-vvh, 100dvh) - 48px)) - 16px); }
 }
 @media (max-width: 1024px) and (prefers-reduced-motion: reduce) { .flow-panel, .flow-scrim { animation: none; } }
+/* phones: the chat fills the whole screen like LINE; with the keyboard open it stays full and only the text
+   box moves up to sit on the keyboard */
+@keyframes flow-up { from { transform: translateY(100%); } }
+@media (max-width: 639px) {
+  .flow-scrim { display: none; }
+  .flow-panel { left: 0; right: 0; top: var(--flow-vvt, 0px); height: var(--flow-vvh, 100dvh); max-height: none; border-radius: 0; box-shadow: none; animation: flow-up .32s cubic-bezier(.2, .9, .25, 1); }
+  .flow-head { padding-top: calc(10px + env(safe-area-inset-top)); }
+  .flow-kb .flow-foot { padding-bottom: 8px; }
+  .flow-kb .flow-note { display: none; }
+  .flow-kb .flow-empty { gap: 4px; }
+  .flow-kb .flow-empty svg { width: 64px; height: 64px; }
+}
+@media (max-width: 639px) and (prefers-reduced-motion: reduce) { .flow-panel { animation: none; } }

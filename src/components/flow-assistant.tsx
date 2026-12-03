@@ -161,6 +161,10 @@ export function FlowAssistant({
       const closed = vv.height > window.innerHeight - 80;
       root.style.setProperty("--flow-vvh", (closed ? window.innerHeight : vv.height) + "px");
       root.style.setProperty("--flow-vvt", (closed ? 0 : vv.offsetTop) + "px");
+      // keyboard open: the text box sits right on it (no home-bar gap) and the latest message stays in view
+      const was = root.classList.contains("flow-kb");
+      root.classList.toggle("flow-kb", !closed);
+      if (!closed && !was) listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
       if (closed && window.scrollY !== pageY) window.scrollTo(0, pageY);
     };
     // The keyboard animates in and out: measure again while it settles.
@@ -188,6 +192,7 @@ export function FlowAssistant({
       timers.forEach(clearTimeout);
       root.style.removeProperty("--flow-vvh");
       root.style.removeProperty("--flow-vvt");
+      root.classList.remove("flow-kb");
     };
   }, [open]);
   // Idle life: every few seconds Flow waves, hops, glances around or wiggles its antenna.
