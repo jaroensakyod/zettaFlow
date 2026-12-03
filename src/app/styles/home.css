@@ -2234,3 +2234,52 @@
   .hd-top > .hd-hello .hd-hello-quote { grid-area: quote; margin: 0; font-size: 11.5px; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   .hd-top > .hd-hello .hd-hello-actions { grid-area: act; margin: 0; }
 }
+
+/* PlanYear on phones and tablets: full screen, slides in from the left edge (where the calendar drawer is),
+   with a compact header — title and close, then the views, then year and progress, then the seasons. */
+@keyframes py-slide { from { transform: translateX(-100%); } }
+@media (max-width: 1024px) {
+  .py { animation: py-slide .3s cubic-bezier(.2, .8, .2, 1); padding-top: env(safe-area-inset-top); }
+  .py-head { gap: 8px; padding: 10px 14px; }
+  .py-title { order: 1; flex: 1; min-width: 0; gap: 10px; }
+  .py-title > div { min-width: 0; }
+  .py-logo { width: 34px; height: 34px; border-radius: 11px; }
+  .py-title h2 { font-size: 18px; line-height: 1.2; }
+  .py-title small { display: block; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .py-close { order: 2; flex: none; width: 36px; height: 36px; }
+  .py-views { order: 3; flex: 1 1 100%; }
+  .py-views button { flex: 1; height: 30px; padding: 0 8px; font-size: 12.5px; }
+  .py-year { order: 4; flex: none; padding: 3px; }
+  .py-year button { width: 28px; height: 28px; }
+  .py-year span { min-width: 68px; font-size: 14px; }
+  .py-progress { order: 5; flex: 1; min-width: 0; padding: 5px 10px; gap: 3px; }
+  .py-progress span { font-size: 11px; white-space: nowrap; overflow: hidden; }
+  .py-progress b { font-size: 13px; }
+  .py-progress small { overflow: hidden; text-overflow: ellipsis; }
+  .py-legend { order: 6; flex: 1 1 100%; gap: 5px; }
+  .py-leg { padding: 3px 9px; font-size: 11px; }
+  .py-main { padding: 12px 14px calc(18px + env(safe-area-inset-bottom)); gap: 12px; }
+  .py-big { padding: 12px; overflow: clip; } /* hidden would let the grid row shrink it to a sliver */
+  .py-main { align-content: start; }
+  .py-big > header strong { font-size: 17px; }
+}
+@media (max-width: 1024px) and (prefers-reduced-motion: reduce) { .py { animation: none; } }
+/* PlanYear 12 เดือน on phones and tablets: a scrolling page, months 3 across (2 on phones), day panel below. */
+@media (max-width: 1024px) {
+  .py-main.fit { grid-template-columns: minmax(0, 1fr); overflow: auto; padding: 12px 14px calc(18px + env(safe-area-inset-bottom)); }
+  .py-main.fit .py-grid { height: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; gap: 10px; }
+  .py-main.fit .py-day { height: 28px; font-size: 11.5px; }
+  .py-main.fit .py-dow { font-size: 10px; }
+  .py-main.fit .py-side { max-height: none; overflow: visible; }
+}
+@media (max-width: 700px) {
+  .py-main.fit .py-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .py-main.fit .py-month { padding: 7px 6px 5px; }
+  .py-main.fit .py-day { height: 24px; font-size: 11px; border-radius: 7px; }
+}
+/* phones and tablets: the views and the day panel stack and scroll; nothing is squeezed to fit the screen height */
+@media (max-width: 1024px) {
+  .py-main, .py-main.fit { display: flex; flex-direction: column; }
+  .py-main > * { flex: none; }
+  .py-main.fit .py-month { overflow: clip; }
+}

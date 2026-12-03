@@ -3,6 +3,7 @@
 // งานของฉัน (items to approve / review / follow), alerts, recent activity and this month's sales goal.
 // Finance rows and tasks come from GET /home; notes, goal, my work, activity and avatar from GET /home/extra.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   CalendarDays,
   CalendarOff,
@@ -995,9 +996,13 @@ function CalendarCard({
           เพิ่มกิจกรรม
         </button>
       </div>
-      {planYear && (
-        <PlanYear ctx={ctx} today={today} sampleEntries={sampleEntries} onClose={() => setPlanYear(false)} onAdded={onAdded} />
-      )}
+      {/* Rendered on the page itself: on phones the calendar sits in the side drawer, whose slide would
+          otherwise keep PlanYear to the drawer's width instead of the whole screen. */}
+      {planYear &&
+        createPortal(
+          <PlanYear ctx={ctx} today={today} sampleEntries={sampleEntries} onClose={() => setPlanYear(false)} onAdded={onAdded} />,
+          document.body,
+        )}
       {adding && !sampleEntries && (
         <EventModal
           ctx={ctx}
