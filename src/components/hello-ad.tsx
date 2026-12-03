@@ -29,16 +29,28 @@ const houseAds: FeedAd[] = [
 ];
 const initials = (name: string) => name.replace(/^(บริษัท|หจก\.?|ห้างหุ้นส่วน)\s*/, "").trim().slice(0, 2).toUpperCase() || "AD";
 
+/** Phones and tablets: the dashboard opens already in its final shape (ad in place, no greeting first). */
+const CACHE_KEY = "ef_hello_ads";
+const compact = () => typeof window !== "undefined" && window.matchMedia("(max-width: 1024px)").matches;
+
 export function HelloAd({ demo }: { demo: boolean }) {
   const [ads, setAds] = useState<FeedAd[]>([]),
     [open, setOpen] = useState(false),
+    // Holds the ad's place (phones and tablets only, see .hd-hello-ads-wait) until the ad is ready.
+    [wait, setWait] = useState(true),
     [i, setI] = useState(0);
   useEffect(() => {
     let live = true;
+    if (snoozedUntil() > Date.now()) setWait(false);
     if (demo) {
       setAds(sampleAds);
       return;
     }
+    // Last ads seen, so phones show the ad at once while the fresh list loads.
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || localStorage.getItem(CACHE_KEY) || "[]") as FeedAd[];
+      if (Array.isArray(cached) && cached.length && compact()) setAds(cached);
+    } catch {}
     Promise.all([
       api("/ads/live").catch(() => [] as FeedAd[]),
       fetch("/api/public-content", { cache: "no-store" })
@@ -48,8 +60,12 @@ export function HelloAd({ demo }: { demo: boolean }) {
     ]).then(([bought, promos]: [FeedAd[], Promo[]]) => {
       if (!live) return;
       const all = [...bought, ...promos.map((x) => ({ id: x.id, title: x.title, body: x.body, cta_label: x.cta_label, cta_url: x.cta_url, tone: x.tone }))];
-      setAds(all.length ? all : houseAds);
-    });
+      const next = all.length ? all : houseAds;
+      setAds(next);
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(next));
+      } catch {}
+    }).catch(() => live && setWait(false));
     return () => {
       live = false;
     };
@@ -57,8 +73,13 @@ export function HelloAd({ demo }: { demo: boolean }) {
   // Pop up after a moment, or once the 15-minute snooze is over.
   useEffect(() => {
     if (!ads.length || open) return;
-    const wait = Math.max(FIRST_DELAY_MS, snoozedUntil() - Date.now());
-    const t = setTimeout(() => setOpen(true), wait);
+    const left = snoozedUntil() - Date.now();
+    // Phones and tablets: straight in, no greeting first. Desktop keeps the 2.5 s greeting.
+    if (left <= 0 && compact()) {
+      setOpen(true);
+      return;
+    }
+    const t = setTimeout(() => setOpen(true), Math.max(FIRST_DELAY_MS, left));
     return () => clearTimeout(t);
   }, [ads.length, open]);
   useEffect(() => {
@@ -71,12 +92,13 @@ export function HelloAd({ demo }: { demo: boolean }) {
   useEffect(() => {
     if (open && ad?.company_id && !demo) api(`/ads/${ad.id}/track`, { method: "POST", body: { kind: "view" } }).catch(() => {});
   }, [open, ad?.id, ad?.company_id, demo]);
-  if (!open || !ad) return null;
+  if (!open || !ad) return wait && !open ? <div className="hd-hello-ads hd-hello-ads-wait" aria-hidden /> : null;
   const close = () => {
     try {
       localStorage.setItem(SNOOZE_KEY, String(Date.now() + SNOOZE_MS));
     } catch {}
     setOpen(false);
+    setWait(false);
     setI((n) => (n + 1) % ads.length); // next time, the next ad
   };
   const click = (x: FeedAd) => () => {

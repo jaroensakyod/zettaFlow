@@ -757,6 +757,11 @@ function ClockCard({ label, range, compare }: { label?: string; range?: string; 
   const [now, setNow] = useState<Date | null>(null),
     [rates, setRates] = useState<Record<string, number | null>>({});
   useEffect(() => {
+    // Last rates seen, shown at once while fresh ones load.
+    try {
+      const last = JSON.parse(localStorage.getItem("ef_fx_last") || "null");
+      if (last && typeof last === "object") setRates((r) => (Object.keys(r).length ? r : last));
+    } catch {}
     setNow(new Date());
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
@@ -770,7 +775,14 @@ function ClockCard({ label, range, compare }: { label?: string; range?: string; 
             .then((r: { rate: number }) => [c.code, r.rate] as const)
             .catch(() => [c.code, null] as const),
         ),
-      ).then((list) => live && setRates(Object.fromEntries(list)));
+      ).then((list) => {
+        if (!live) return;
+        const got = Object.fromEntries(list);
+        setRates(got);
+        try {
+          if (list.every(([, v]) => v != null)) localStorage.setItem("ef_fx_last", JSON.stringify(got));
+        } catch {}
+      });
     load();
     const t = setInterval(load, 30 * 60 * 1000);
     return () => {

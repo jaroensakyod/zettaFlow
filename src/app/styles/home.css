@@ -2213,3 +2213,12 @@
 @media (max-width: 1024px) and (prefers-reduced-motion: reduce) {
   .hts-mbody, .hts-mmore, .hts-mcard, .hts-fold svg, .hts-chev, .hts-mbar em { transition: none; }
 }
+
+/* Phones and tablets: the dashboard opens in its final shape. The ad's place is held (no greeting first,
+   no slide-in), and cards don't fade while numbers load. */
+.hd-hello-ads-wait { display: none; }
+@media (max-width: 1024px) {
+  .hd-hello-ads-wait { display: block; background: linear-gradient(135deg, #6d4dea, #8b5cf6 55%, #c0549a); }
+  .hd-top .hd-hello-ads { animation: none; }
+  .hd-kpis.loading .hd-kc-value, .hd-kpis.loading .hd-kpi:not(.hd-kpi-period) .hd-kpi-value { opacity: 1; }
+}
