@@ -846,3 +846,10 @@
   .cover-pos-zoom input { width: 100%; min-width: 0; }
   .cover-pos-bar button { padding: 0 11px; }
 }
+
+/* Phones and tablets (≤1024px only): the company page cover starts right under the top bar instead of being
+   pulled up under it (the -32px above matches the computer padding, not the smaller phone one). */
+@media (max-width: 1024px) {
+  .main:has(> .cp > .cp-hero:first-child) { padding-top: 0; }
+  .cp > .cp-hero:first-child { margin-top: 0; }
+}
