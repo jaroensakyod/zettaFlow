@@ -8698,10 +8698,8 @@ a, button, input, select, textarea, label, [role="button"], [role="tab"] { touch
 @keyframes ip-in { from { opacity: 0; transform: translateX(14px); } }
 
 /* Business network (เครือข่ายธุรกิจ) on phones and tablets (≤1024px only; computers unchanged):
-   - the top bar scrolls away with the page instead of staying over the posts;
    - every poster's name sits on one line: follow is a round icon button (+ / ✓), long names end with "…". */
 @media (max-width: 1024px) {
-  .workspace-body:has(.li) > .topnav { position: relative; top: auto; }
   .li-post-head { gap: 8px; }
   .li-post-head .li-profile-link .pres,
   .li-post-head .li-profile-link .pres > * { width: 42px !important; height: 42px !important; }
@@ -8711,4 +8709,10 @@ a, button, input, select, textarea, label, [role="button"], [role="tab"] { touch
   .li-post-head .li-follow.on { background: var(--th-tint, #f1eff8); }
   .li-post-head .li-follow.li-message { background: none; }
   .li-post-head .li-post-menu .icon-button { width: 30px; height: 32px; }
+}
+
+/* Phones and tablets (≤1024px only): the top bar (logo, coins, menu) scrolls away with the page on every
+   workspace page instead of staying over the content. Computers keep it pinned. */
+@media (max-width: 1024px) {
+  .workspace-body > .topnav { position: relative; top: auto; }
 }
