@@ -1982,14 +1982,14 @@
 /* Phones and tablets (≤1024px only): the sponsored card (wider, 60%) and the clock + exchange rates (40%) share
    the first row; the overview cards follow underneath. Computers keep the layout above. */
 @media (max-width: 1024px) {
-  .hd-top { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 10px; }
-  .hd-top > .hd-hello { grid-column: span 6; min-width: 0; }
+  .hd-top { grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 10px 8px; }
+  .hd-top > .hd-hello { grid-column: span 18; min-width: 0; }
   .hd-top > .hd-kpis { display: contents; }
   .hd-top > .hd-kpis-loading { grid-column: 1 / -1; }
-  .hd-top .hd-kc, .hd-top .hd-kpi-period { grid-column: span 5; order: 1; }
+  .hd-top .hd-kc, .hd-top .hd-kpi-period { grid-column: span 10; order: 1; }
   .hd-top .hd-kpi-period { grid-column: 1 / -1; }
   .hd-top .hd-kpis-badge { display: none; }
-  .hd-top .hd-clockcard { grid-column: span 4; order: 0; min-width: 0; flex-direction: column; justify-content: center; gap: 8px; padding: 12px; }
+  .hd-top .hd-clockcard { grid-column: span 12; order: 0; min-width: 0; flex-direction: column; justify-content: center; gap: 8px; padding: 12px; }
   .hd-top .hd-clock { gap: 3px; }
   .hd-top .hd-clock-time { font-size: clamp(26px, 6.4vw, 40px); }
   .hd-top .hd-clock-time small { margin-left: 3px; }
@@ -2011,4 +2011,99 @@
   .hd-top .hd-hello-ad p { font-size: 12px; }
   .hd-top .hd-hello-ad-cta { height: 30px; padding: 0 12px; font-size: 12.5px; }
   .hd-top .hd-hello-ads .hd-hello-ad-dots { right: 14px; bottom: 12px; height: 30px; }
+}
+
+/* ---- overview cards on phones and tablets: 3 × 2 tinted glass cards ----
+   The pill, smooth sparkline and progress ring are rendered for every screen but shown only here. */
+.hd-kc-pill, .hd-kc-msp, .hd-kc-ring { display: none; }
+@media (max-width: 1024px) {
+  .hd-top .hd-kc-cost { --c: #a855f7 !important; }
+  .hd-top .hd-kc-sales { --c: #3b82f6 !important; }
+  .hd-top .hd-kc-expense { --c: #ec4899 !important; }
+  .hd-top .hd-kc-profit { --c: #22c55e !important; }
+  .hd-top .hd-kc-tasks { --c: #f59e0b !important; }
+  .hd-top .hd-kc-open { --c: #06b6d4 !important; }
+  .hd-top .hd-kc {
+    container-type: inline-size;
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas: "ic label" "val val" "pill pill" "chart chart";
+    align-content: start;
+    gap: 5px 6px;
+    min-height: 140px;
+    padding: 10px 10px 8px;
+    border-radius: 18px;
+    color: #1e1b4b;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, .75);
+    background:
+      linear-gradient(150deg, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, 0) 42%),
+      linear-gradient(160deg, color-mix(in srgb, var(--c) 26%, rgba(255, 255, 255, .55)), color-mix(in srgb, var(--c) 12%, rgba(255, 255, 255, .7)));
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--c) 18%, transparent), inset 0 1px 0 rgba(255, 255, 255, .9);
+    transition: transform .25s ease, box-shadow .25s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* glossy reflection along the top corner */
+  .hd-top .hd-kc::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    top: 0; bottom: auto; left: 0; width: auto;
+    height: 46%;
+    border-radius: 18px 18px 60% 60% / 18px 18px 26px 26px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0));
+    opacity: 1;
+    pointer-events: none;
+  }
+  .hd-top .hd-kc > * { position: relative; }
+  .hd-top .hd-kc:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, .9); box-shadow: 0 12px 28px color-mix(in srgb, var(--c) 26%, transparent), inset 0 1px 0 #fff; }
+  .hd-top .hd-kc:active { transform: scale(.98); }
+  .hd-top .hd-kc-top, .hd-top .hd-kc-mid { display: contents; }
+  .hd-top .hd-kc-ic {
+    grid-area: ic;
+    width: 26px; height: 26px; border-radius: 9px; color: #fff;
+    background: linear-gradient(145deg, color-mix(in srgb, var(--c) 70%, #fff), var(--c));
+    box-shadow: 0 4px 10px color-mix(in srgb, var(--c) 40%, transparent), inset 0 1px 0 rgba(255, 255, 255, .55);
+  }
+  .hd-top .hd-kc-ic svg { width: 14px; height: 14px; }
+  .hd-top .hd-kc-label { grid-area: label; align-self: center; font-size: 11.5px; line-height: 1.25; font-weight: 800; color: #1e1b4b; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .hd-top .hd-kc-chg, .hd-top .hd-kc .hd-spark, .hd-top .hd-kc .hd-kpi-margin-line { display: none; }
+  /* the amount always fits its card: the type shrinks for long figures */
+  .hd-top .hd-kc-value { grid-area: val; font-size: min(22px, calc(100cqi / (var(--len, 5) * .58))); line-height: 1.15; color: #1e1b4b; margin-top: 2px; }
+  .hd-top .hd-kc-pill {
+    grid-area: pill; display: inline-flex; align-items: center; width: fit-content; max-width: 100%;
+    padding: 2px 7px; border-radius: 99px; font-size: 10px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: rgba(255, 255, 255, .6); border: 1px solid rgba(255, 255, 255, .85); box-shadow: inset 0 1px 0 #fff;
+    color: #6b6890;
+  }
+  .hd-top .hd-kc-pill.good { color: #15803d; }
+  .hd-top .hd-kc-pill.bad { color: #e11d48; }
+  .hd-top .hd-kc-msp { grid-area: chart; display: block; align-self: end; width: calc(100% + 20px); height: 30px; margin: 2px -10px -8px; color: var(--c); }
+  .hd-top .hd-kc-msp-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: hd-msp-draw .7s ease-out forwards; }
+  .hd-top .hd-kc-msp-fill { opacity: 0; animation: hd-msp-fade .7s ease-out .15s forwards; }
+  .hd-top .hd-kc-note { display: none; }
+  /* task cards: count and note on the left, progress ring on the right */
+  .hd-top .hd-kc-tasks, .hd-top .hd-kc-open {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas: "ic label label" "val val ring" "note note note";
+  }
+  .hd-top .hd-kc-tasks .hd-kc-value, .hd-top .hd-kc-open .hd-kc-value { align-self: center; font-size: min(22px, calc((100cqi - 40px) / (var(--len, 5) * .58))); }
+  .hd-top .hd-kc-tasks .hd-kc-note, .hd-top .hd-kc-open .hd-kc-note { grid-area: note; display: block; font-size: 10.5px; font-weight: 600; color: #6b6890; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hd-top .hd-kc-ring { grid-area: ring; align-self: center; position: relative; display: grid; place-items: center; width: 36px; height: 36px; color: var(--c); }
+  .hd-top .hd-kc-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .hd-top .hd-kc-ring circle { fill: none; stroke-width: 3.5; }
+  .hd-top .hd-kc-ring-bg { stroke: color-mix(in srgb, var(--c) 22%, rgba(255, 255, 255, .6)); }
+  .hd-top .hd-kc-ring-fg { stroke: currentColor; stroke-linecap: round; stroke-dasharray: 100; transition: stroke-dashoffset .6s ease; }
+  .hd-top .hd-kc-ring b { position: relative; font-size: 9.5px; font-weight: 800; color: #1e1b4b; }
+}
+@keyframes hd-msp-draw { to { stroke-dashoffset: 0; } }
+@keyframes hd-msp-fade { to { opacity: 1; } }
+@media (max-width: 1024px) and (prefers-reduced-motion: reduce) {
+  .hd-top .hd-kc-msp-line, .hd-top .hd-kc-msp-fill { animation: none; stroke-dashoffset: 0; opacity: 1; }
+  .hd-top .hd-kc, .hd-top .hd-kc-ring-fg { transition: none; }
 }

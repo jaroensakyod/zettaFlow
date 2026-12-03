@@ -465,7 +465,52 @@ type Kpi = {
   /** Shown beside the value in place of the sparkline (the profit card's margin). */
   side?: React.ReactNode;
   view: string;
+  /** Phones and tablets only: the small glass pill under the value, and the task cards' progress ring (0–100). */
+  pill?: { text: string; tone: "good" | "bad" | "none"; arrow?: "up" | "down" };
+  ring?: number;
 };
+/** Phones and tablets: a smooth area sparkline in the card's colour; flat when there is no history yet. */
+function MiniSpark({ values, id }: { values?: number[]; id: string }) {
+  const v = values && values.length > 1 ? values : [0, 0],
+    min = Math.min(...v),
+    max = Math.max(...v),
+    span = max - min,
+    pts = v.map((y, i) => [(i / (v.length - 1)) * 100, span ? 26 - ((y - min) / span) * 20 : 18] as const);
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i],
+      p1 = pts[i],
+      p2 = pts[i + 1],
+      p3 = pts[i + 2] || p2;
+    d += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(2)},${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(2)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(2)},${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(2)} ${p2[0].toFixed(2)},${p2[1].toFixed(2)}`;
+  }
+  const gid = "hd-ms-" + id;
+  return (
+    <svg className="hd-kc-msp" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true" key={v.join(",")}>
+      <defs>
+        <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="currentColor" stopOpacity="0.38" />
+          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path className="hd-kc-msp-fill" d={d + " L100,30 L0,30 Z"} fill={`url(#${gid})`} />
+      <path className="hd-kc-msp-line" d={d} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinecap="round" pathLength={1} />
+    </svg>
+  );
+}
+/** Phones and tablets: a small progress ring with the percentage inside. */
+function MiniRing({ pct }: { pct: number }) {
+  const p = Math.max(0, Math.min(100, Math.round(pct)));
+  return (
+    <span className="hd-kc-ring" aria-hidden="true">
+      <svg viewBox="0 0 36 36">
+        <circle cx="18" cy="18" r="15" pathLength={100} className="hd-kc-ring-bg" />
+        <circle cx="18" cy="18" r="15" pathLength={100} className="hd-kc-ring-fg" style={{ strokeDashoffset: 100 - p }} />
+      </svg>
+      <b>{p}%</b>
+    </span>
+  );
+}
 const periodNames: Record<Period, string> = { day: "วัน", week: "สัปดาห์", month: "เดือน", year: "ปี" };
 /** The day, week (Sunday to Saturday), month or year that `day` falls in. */
 function periodRange(period: Period, day: string) {
@@ -610,13 +655,17 @@ function Kpis({
     </span>
   );
   // ต้นทุน first, then sales, running costs and profit (with its margin); tasks below.
+  const pillOf = (c: Kpi["change"]): Kpi["pill"] =>
+    c ? { text: c.text, tone: c.good ? "good" : "bad", arrow: c.up ? "up" : "down" } : { text: "ไม่มีข้อมูลเทียบ", tone: "none" };
+  const share = (n: number) => (inPeriod.length ? (n / inPeriod.length) * 100 : 0);
+  // ต้นทุน first, then sales, running costs and profit (with its margin); tasks below.
   const cards: Kpi[] = [
-    { key: "cost", label: "ต้นทุน", value: baht(f.cur.cost), icon: Coins, color: "#f97316", change: f.change.cost, note: f.change.cost ? undefined : noPrev, spark: spark("cost"), view: "expenses" },
-    { key: "sales", label: "ยอดขาย", value: baht(f.cur.sales), icon: ChartColumn, color: "#3b82f6", change: f.change.sales, note: f.change.sales ? undefined : noPrev, spark: spark("sales"), view: "sales" },
-    { key: "expense", label: "ค่าใช้จ่าย", value: baht(f.cur.expense), icon: Receipt, color: "#e11d48", change: f.change.expense, note: f.change.expense ? undefined : noPrev, spark: spark("expense"), view: "expenses" },
-    { key: "profit", label: f.profit < 0 ? "ขาดทุน" : "กำไร / ขาดทุน", value: baht(f.profit), icon: Target, color: "#16a34a", change: f.change.profit, side: marginPill, view: "reports" },
-    { key: "tasks", label: "งานทั้งหมด", value: inPeriod.length + " งาน", icon: ListChecks, color: "#0ea5e9", note: `เสร็จแล้ว ${done} งาน`, view: "tasks" },
-    { key: "open", label: "งานคงค้าง", value: open.length + " งาน", icon: Hourglass, color: "#db2777", note: late ? <span className="bad">เลยกำหนด {late} งาน</span> : "ไม่มีงานเลยกำหนด", view: "tasks" },
+    { key: "cost", label: "ต้นทุน", value: baht(f.cur.cost), icon: Coins, color: "#f97316", change: f.change.cost, note: f.change.cost ? undefined : noPrev, spark: spark("cost"), view: "expenses", pill: pillOf(f.change.cost) },
+    { key: "sales", label: "ยอดขาย", value: baht(f.cur.sales), icon: ChartColumn, color: "#3b82f6", change: f.change.sales, note: f.change.sales ? undefined : noPrev, spark: spark("sales"), view: "sales", pill: pillOf(f.change.sales) },
+    { key: "expense", label: "ค่าใช้จ่าย", value: baht(f.cur.expense), icon: Receipt, color: "#e11d48", change: f.change.expense, note: f.change.expense ? undefined : noPrev, spark: spark("expense"), view: "expenses", pill: pillOf(f.change.expense) },
+    { key: "profit", label: f.profit < 0 ? "ขาดทุน" : "กำไร / ขาดทุน", value: baht(f.profit), icon: Target, color: "#16a34a", change: f.change.profit, side: marginPill, spark: spark("profit"), view: "reports", pill: { text: "กำไร " + f.margin.toFixed(1) + "%", tone: f.margin < 0 ? "bad" : "good" } },
+    { key: "tasks", label: "งานทั้งหมด", value: inPeriod.length + " งาน", icon: ListChecks, color: "#0ea5e9", note: `เสร็จแล้ว ${done} งาน`, view: "tasks", ring: share(done) },
+    { key: "open", label: "งานคงค้าง", value: open.length + " งาน", icon: Hourglass, color: "#db2777", note: late ? <span className="bad">เลยกำหนด {late} งาน</span> : "ไม่มีงานเลยกำหนด", view: "tasks", ring: share(open.length) },
   ];
   const compare = w.running ? `เทียบช่วงเดียวกันของ${name}ก่อน` : `เทียบกับ${name}ก่อนหน้า`,
     range = periodText(period, w.from, w.to);
@@ -643,10 +692,18 @@ function Kpis({
             )}
           </span>
           <span className="hd-kc-mid">
-            <strong className="hd-kc-value">{k.value}</strong>
+            <strong className="hd-kc-value" style={{ "--len": k.value.length } as React.CSSProperties}>{k.value}</strong>
             {k.side || (k.spark && <Spark values={k.spark} color={k.color} />)}
           </span>
           {k.note && <span className="hd-kc-note">{k.note}</span>}
+          {/* phones and tablets only (hidden on computers): glass pill, smooth sparkline or progress ring */}
+          {k.pill && (
+            <span className={"hd-kc-pill " + k.pill.tone}>
+              {k.pill.arrow === "up" ? "▲ " : k.pill.arrow === "down" ? "▼ " : ""}
+              {k.pill.text}
+            </span>
+          )}
+          {k.ring != null ? <MiniRing pct={k.ring} /> : <MiniSpark values={k.spark} id={k.key} />}
         </button>
       ))}
       <ClockCard label={"ยอด" + thisName} range={range} compare={compare} />
