@@ -358,6 +358,18 @@ export function FlowAssistant({
         : speaking
           ? "กำลังพูด…"
           : "พร้อมช่วยงาน · เห็นเฉพาะข้อมูลที่คุณมีสิทธิ์";
+  // Phones and tablets: a round picture beside every message, the same size on both sides (hidden on desktop).
+  const logo = ctx.company.profile.logo ? String(ctx.company.profile.logo) : "";
+  const meAv = (
+    <span className="flow-av me" aria-hidden>
+      {logo ? <img src={logo} alt="" /> : (ctx.user.name || ctx.user.email || "?").slice(0, 1).toUpperCase()}
+    </span>
+  );
+  const botAv = (
+    <span className="flow-av bot" aria-hidden>
+      {character === "nong_flow" ? <FlowMascot size={26} /> : <CharacterArt id={character} size={30} framed={false} />}
+    </span>
+  );
   return (
     <>
       {!open && (
@@ -453,17 +465,22 @@ export function FlowAssistant({
             )}
             {messages.map((m) =>
               m.from === "me" ? (
-                <div className="flow-me" key={m.id}>
-                  {m.file && (
-                    <span className="flow-file">
-                      <FileText size={14} />
-                      {m.file}
-                    </span>
-                  )}
-                  {m.text}
+                <div className="flow-row me" key={m.id}>
+                  {meAv}
+                  <div className="flow-me">
+                    {m.file && (
+                      <span className="flow-file">
+                        <FileText size={14} />
+                        {m.file}
+                      </span>
+                    )}
+                    {m.text}
+                  </div>
                 </div>
               ) : (
-                <div className="flow-bot" key={m.id}>
+                <div className="flow-row bot" key={m.id}>
+                  {botAv}
+                  <div className="flow-bot">
                   <FlowText text={m.text} />
                   {m.cards.map((c, i) => (
                     <button key={i} className={"flow-card " + (c.tone || "")} onClick={() => c.view && navigate(c.view)}>
@@ -560,14 +577,18 @@ export function FlowAssistant({
                       />
                     ),
                   )}
+                  </div>
                 </div>
               ),
             )}
             {busy && (
-              <div className="flow-bot flow-typing" aria-label="น้องโฟลว์กำลังพิมพ์">
-                <i />
-                <i />
-                <i />
+              <div className="flow-row bot">
+                {botAv}
+                <div className="flow-bot flow-typing" aria-label="น้องโฟลว์กำลังพิมพ์">
+                  <i />
+                  <i />
+                  <i />
+                </div>
               </div>
             )}
           </div>

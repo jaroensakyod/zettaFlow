@@ -8803,3 +8803,17 @@ a, button, input, select, textarea, label, [role="button"], [role="tab"] { touch
 @media (max-width: 639px) {
   .flow-scrim { display: block; background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; animation: none; }
 }
+/* message rows: on desktop the row is invisible (bubbles sit in the list as before) */
+.flow-row { display: contents; }
+.flow-av { display: none; }
+/* phones and tablets: a round picture beside every message, the same size on both sides */
+@media (max-width: 1024px) {
+  .flow-row { display: flex; align-items: flex-start; gap: 8px; }
+  .flow-row.me { flex-direction: row-reverse; }
+  .flow-row > .flow-me, .flow-row > .flow-bot { align-self: auto; min-width: 0; max-width: calc(100% - 48px); }
+  .flow-av { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; font-size: 14px; font-weight: 800; box-shadow: 0 3px 8px rgba(60, 30, 140, .14); }
+  .flow-av.bot { background: #fff; border: 1.5px solid #e4dafd; }
+  .flow-av.bot svg { width: 26px; height: 26px; }
+  .flow-av.me { color: #fff; background: linear-gradient(135deg, #7c3aed, #ec4899); border: 1.5px solid #fff; }
+  .flow-av img { width: 100%; height: 100%; object-fit: cover; background: #fff; }
+}
