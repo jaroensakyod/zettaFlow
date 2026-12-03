@@ -357,7 +357,7 @@ export function HomeDashboard({
       </div>
       <div className={"hd-mid" + (side ? " side-open" : "")}>
         {/* phones and tablets only: the tab on the left edge and the drawer it opens (computers: plain grid cards) */}
-        <button className="hd-edge" onClick={() => setSide(true)} aria-label="เปิดปฏิทินและงานของฉัน" aria-expanded={side}>
+        <button className="hd-edge" onClick={() => setSide(true)} aria-label="เปิดปฏิทิน งานของฉัน ไดอารี่ และกิจกรรมล่าสุด" aria-expanded={side}>
           <CalendarDays size={18} />
           <span>ปฏิทิน · งาน</span>
           {pendingApprovals > 0 && <b>{pendingApprovals}</b>}
@@ -365,7 +365,7 @@ export function HomeDashboard({
         {side && <div className="hd-scrim" onClick={() => setSide(false)} aria-hidden="true" />}
         <div className="hd-side">
         <div className="hd-side-head">
-          <b>ปฏิทิน & งานของฉัน</b>
+          <b>ปฏิทิน งาน และบันทึกของฉัน</b>
           <button onClick={() => setSide(false)} aria-label="ปิด">
             <X size={18} />
           </button>
@@ -384,8 +384,12 @@ export function HomeDashboard({
           setSelected={setPicked}
         />
         <MyWork extra={vExtra} filter={workFilter} setFilter={setWorkFilter} navigate={navigate} />
-        </div>
         <Diary today={today} extra={vExtra} notify={notify} reload={loadExtra} />
+        {/* phones and tablets: กิจกรรมล่าสุด in the drawer; computers keep it in the bottom row */}
+        <div className="hd-side-only">
+          <ActivityCard activity={vExtra?.activity || null} today={today} navigate={navigate} />
+        </div>
+        </div>
         {vHome ? (
           <SalesCard today={today} home={vHome} />
         ) : (
@@ -407,7 +411,9 @@ export function HomeDashboard({
           navigate={navigate}
           showWork={showWork}
         />
-        <ActivityCard activity={vExtra?.activity || null} today={today} navigate={navigate} />
+        <div className="hd-main-only">
+          <ActivityCard activity={vExtra?.activity || null} today={today} navigate={navigate} />
+        </div>
         <GoalCard today={today} home={vHome} extra={vExtra} notify={notify} reload={loadExtra} />
       </div>
       {/* How to start: company details → connect LINE → type in the LINE chat. (The widget board lives on the executive dashboard.) */}
