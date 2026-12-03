@@ -8716,3 +8716,22 @@ a, button, input, select, textarea, label, [role="button"], [role="tab"] { touch
 @media (max-width: 1024px) {
   .workspace-body > .topnav { position: relative; top: auto; }
 }
+
+/* Phones: logo, coins, search, bell, account and log out share one row (no second row before the menu).
+   The coin pill shows the number only (the coin icon says what it is; the title keeps the full text). */
+@media (max-width: 720px) {
+  .workspace-body > .topnav { column-gap: 8px; }
+  .workspace-body > .topnav .topnav-brand { gap: 7px; min-width: 0; }
+  .workspace-body > .topnav .topnav-logo { width: 30px; height: 30px; }
+  .workspace-body > .topnav .topnav-brand strong { font-size: 16px; }
+  .workspace-body > .topnav .topnav-actions { gap: 2px; flex-wrap: nowrap; }
+  .workspace-body > .topnav .coin-badge { gap: 4px; padding: 5px 9px; font-size: 0; margin-right: 2px; }
+  .workspace-body > .topnav .coin-badge b { font-size: 12.5px; }
+  .workspace-body > .topnav .coin-badge svg { width: 14px; height: 14px; }
+  .workspace-body > .topnav .topnav-actions .icon-button { padding: 6px; }
+  .workspace-body > .topnav .topnav-actions .user-profile { padding: 2px; }
+  .workspace-body > .topnav .topnav-actions .user-profile .avatar { width: 30px; height: 30px; }
+}
+@media (max-width: 370px) {
+  .workspace-body > .topnav .topnav-brand strong { display: none; }
+}
