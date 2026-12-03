@@ -78,7 +78,8 @@ export function SupportChat({ ctx }: { ctx: Context }) {
     [topic, setTopic] = useState<string>(supportTopics[0]),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
-  const end = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLDivElement>(null),
+    swipeY = useRef(0);
   const whole = ctx.member.role === "owner" || ctx.member.role === "manager";
   const load = useCallback(async (seen: boolean) => {
     try {
@@ -100,6 +101,47 @@ export function SupportChat({ ctx }: { ctx: Context }) {
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [messages, open]);
+  // Phones and tablets: the chat is a big screen of its own (full screen on phones, like LINE). The page behind stays
+  // still and the chat follows the visible area, so the text box sits right on the keyboard.
+  useEffect(() => {
+    if (!open || !window.matchMedia("(max-width: 1024px)").matches) return;
+    const vv = window.visualViewport,
+      root = document.documentElement,
+      pageY = window.scrollY,
+      timers: ReturnType<typeof setTimeout>[] = [];
+    const fit = () => {
+      if (!vv) return;
+      const closed = vv.height > window.innerHeight - 80;
+      root.style.setProperty("--sup-vvh", (closed ? window.innerHeight : vv.height) + "px");
+      root.style.setProperty("--sup-vvt", (closed ? 0 : vv.offsetTop) + "px");
+      root.classList.toggle("sup-kb", !closed);
+      if (!closed) end.current?.scrollIntoView({ block: "end" });
+      if (closed && window.scrollY !== pageY) window.scrollTo(0, pageY);
+    };
+    const settle = () => {
+      fit();
+      timers.push(...[60, 250, 500, 900].map((ms) => setTimeout(fit, ms)));
+    };
+    document.body.classList.add("flow-lock");
+    fit();
+    vv?.addEventListener("resize", settle);
+    vv?.addEventListener("scroll", fit);
+    window.addEventListener("resize", settle);
+    document.addEventListener("focusin", settle);
+    document.addEventListener("focusout", settle);
+    return () => {
+      document.body.classList.remove("flow-lock");
+      vv?.removeEventListener("resize", settle);
+      vv?.removeEventListener("scroll", fit);
+      window.removeEventListener("resize", settle);
+      document.removeEventListener("focusin", settle);
+      document.removeEventListener("focusout", settle);
+      timers.forEach(clearTimeout);
+      root.style.removeProperty("--sup-vvh");
+      root.style.removeProperty("--sup-vvt");
+      root.classList.remove("sup-kb");
+    };
+  }, [open]);
   if (!open) return null;
   return (
     <>
@@ -109,13 +151,29 @@ export function SupportChat({ ctx }: { ctx: Context }) {
       </button>
       <section className="support-panel" aria-label="คุยกับเจ้าหน้าที่">
         <header>
-          <b>คุยกับเจ้าหน้าที่ EliteFlow</b>
-          <small>
-            ตอบกลับในเวลาทำการ ·{" "}
-            {whole ? "เจ้าของและผู้จัดการเห็นทุกข้อความของบริษัท" : "เห็นเฉพาะข้อความของคุณและคำตอบจากเจ้าหน้าที่"}
-          </small>
+          <div>
+            <b>คุยกับเจ้าหน้าที่ EliteFlow</b>
+            <small>
+              ตอบกลับในเวลาทำการ ·{" "}
+              {whole ? "เจ้าของและผู้จัดการเห็นทุกข้อความของบริษัท" : "เห็นเฉพาะข้อความของคุณและคำตอบจากเจ้าหน้าที่"}
+            </small>
+          </div>
+          {/* phones and tablets: close from the header (the round button is hidden there) */}
+          <button type="button" className="support-x" aria-label="ปิดแชทเจ้าหน้าที่" onClick={() => setOpen(false)}>
+            <X size={20} />
+          </button>
         </header>
-        <div className="support-list">
+        <div
+          className="support-list"
+          // like LINE: while typing, a swipe down on the messages puts the keyboard away
+          onTouchStart={(e) => {
+            swipeY.current = e.touches[0].clientY;
+          }}
+          onTouchMove={(e) => {
+            const a = document.activeElement;
+            if (a instanceof HTMLInputElement && e.touches[0].clientY - swipeY.current > 24) a.blur();
+          }}
+        >
           {messages.map((m) => (
             <SupportBubble key={m.id} m={m} mine={m.sender === "customer"} />
           ))}
