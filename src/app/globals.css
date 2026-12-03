@@ -8735,3 +8735,50 @@ a, button, input, select, textarea, label, [role="button"], [role="tab"] { touch
 @media (max-width: 370px) {
   .workspace-body > .topnav .topnav-brand strong { display: none; }
 }
+
+/* น้องโฟลว์ chat on phones and tablets: a card that pops up from น้องโฟลว์ over a dimmed page.
+   The text box is 16px so iPhone never zooms in while typing; the card follows the visible area (keyboard). */
+.flow-scrim { display: none; }
+@keyframes flow-pop { 0% { opacity: 0; transform: translateY(28px) scale(.9); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes flow-fade { from { opacity: 0; } }
+@media (max-width: 1024px) {
+  body.flow-lock { overflow: hidden; overscroll-behavior: none; }
+  .flow-scrim { display: block; position: fixed; inset: 0; z-index: 1290; padding: 0; border: 0; border-radius: 0; background: rgba(24, 12, 60, .42); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); animation: flow-fade .25s ease-out; cursor: default; }
+  .flow-panel {
+    z-index: 1300; left: 10px; right: 10px; bottom: auto; width: auto;
+    top: calc(var(--flow-vvt, 0px) + max(14px, env(safe-area-inset-top)));
+    height: calc(var(--flow-vvh, 100dvh) - max(14px, env(safe-area-inset-top)) - max(10px, env(safe-area-inset-bottom)));
+    max-height: 760px;
+    border: 0; border-radius: 26px; overflow: hidden;
+    background: linear-gradient(180deg, #faf7ff, #fff 30%);
+    box-shadow: 0 24px 60px rgba(40, 16, 110, .35), 0 0 0 1px rgba(255, 255, 255, .6);
+    transform-origin: 85% 100%;
+    animation: flow-pop .42s cubic-bezier(.2, 1.3, .35, 1);
+  }
+  .flow-head { gap: 10px; padding: 12px 12px 12px 14px; border: 0; color: #fff; background: linear-gradient(130deg, #6d28d9, #a855f7 55%, #ec4899); }
+  .flow-head-char { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: #fff; box-shadow: 0 6px 14px rgba(30, 10, 80, .25); overflow: visible; }
+  .flow-head-char svg { width: 40px; height: 40px; }
+  .flow-head strong { font-size: 16.5px; color: #fff; }
+  .flow-head span { color: rgba(255, 255, 255, .92); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .flow-head span i { display: inline-block; margin-right: 5px; vertical-align: middle; box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); }
+  .flow-head .icon-button { flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 50%; color: #fff; background: rgba(255, 255, 255, .18); }
+  .flow-head .icon-button:active { transform: scale(.94); }
+  .flow-head .flow-clear { flex: none; color: #fff; background: rgba(255, 255, 255, .18); border-radius: 99px; padding: 7px 10px; }
+  .flow-list { padding: 14px 12px; gap: 10px; overscroll-behavior: contain; }
+  .flow-me { border-radius: 18px 18px 6px 18px; background: linear-gradient(135deg, #7c3aed, #a855f7); box-shadow: 0 6px 14px rgba(124, 58, 237, .25); font-size: 14.5px; }
+  .flow-bot { border-radius: 18px 18px 18px 6px; background: #fff; border: 1px solid #ece7fb; box-shadow: 0 4px 12px rgba(60, 30, 140, .06); }
+  .flow-bot p { font-size: 14.5px; }
+  .flow-card { justify-content: start; }
+  .flow-foot { gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid #f0ecfb; background: rgba(255, 255, 255, .92); }
+  .flow-prompts button { padding: 6px 11px; font-size: 12.5px; background: #f5f1ff; border-color: #e6ddfd; color: #5b21b6; }
+  .flow-input { border-radius: 99px; padding: 4px; background: #fff; border-color: #ddd0fb; }
+  .flow-input input:not([type="file"]) { flex: 1; min-width: 0; font-size: 16px; padding: 8px 2px; background: transparent; }
+  .flow-icon { width: 36px; height: 36px; border-radius: 50%; }
+  .flow-send { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #7c3aed, #ec4899); }
+  .flow-note { font-size: 10px; }
+}
+/* tablets: a floating card at the bottom right, above where น้องโฟลว์ sits */
+@media (min-width: 640px) and (max-width: 1024px) {
+  .flow-panel { left: auto; right: 16px; width: min(440px, calc(100vw - 32px)); height: min(720px, calc(var(--flow-vvh, 100dvh) - 48px)); top: calc(var(--flow-vvt, 0px) + var(--flow-vvh, 100dvh) - min(720px, calc(var(--flow-vvh, 100dvh) - 48px)) - 16px); }
+}
+@media (max-width: 1024px) and (prefers-reduced-motion: reduce) { .flow-panel, .flow-scrim { animation: none; } }

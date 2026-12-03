@@ -144,10 +144,33 @@ export function FlowAssistant({
       if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
       return;
     }
-    inputRef.current?.focus();
+    // Phones and tablets: the chat pops up as a card over a dimmed page. No keyboard until the user taps the
+    // box; the page behind stays still; the card follows the visible area so the keyboard never covers it.
+    const compact = window.matchMedia("(max-width: 1024px)").matches;
+    if (!compact) inputRef.current?.focus();
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
+    const vv = window.visualViewport,
+      root = document.documentElement;
+    const fit = () => {
+      if (!vv) return;
+      root.style.setProperty("--flow-vvh", vv.height + "px");
+      root.style.setProperty("--flow-vvt", vv.offsetTop + "px");
+    };
+    if (compact) {
+      document.body.classList.add("flow-lock");
+      fit();
+      vv?.addEventListener("resize", fit);
+      vv?.addEventListener("scroll", fit);
+    }
+    return () => {
+      document.removeEventListener("keydown", esc);
+      document.body.classList.remove("flow-lock");
+      vv?.removeEventListener("resize", fit);
+      vv?.removeEventListener("scroll", fit);
+      root.style.removeProperty("--flow-vvh");
+      root.style.removeProperty("--flow-vvt");
+    };
   }, [open]);
   // Idle life: every few seconds Flow waves, hops, glances around or wiggles its antenna.
   useEffect(() => {
@@ -340,6 +363,8 @@ export function FlowAssistant({
           </button>
         </div>
       )}
+      {/* phones and tablets only: dims the page behind the chat card; tap to close */}
+      {open && <button className="flow-scrim" aria-label="ปิดผู้ช่วย" tabIndex={-1} onClick={() => setOpen(false)} />}
       {open && (
         <aside className="flow-panel" role="dialog" aria-label="ผู้ช่วย AI น้องโฟลว์">
           <header className="flow-head">
