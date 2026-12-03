@@ -73,6 +73,7 @@ export function FlowAssistant({
     listRef = useRef<HTMLDivElement>(null),
     fileRef = useRef<HTMLInputElement>(null),
     inputRef = useRef<HTMLInputElement>(null),
+    swipeY = useRef(0),
     // Attached files stay in memory only (chat history in sessionStorage keeps just the names).
     filesRef = useRef(new Map<number, File>());
   const sendFeedback = async (msgId: number, a: Extract<FlowAction, { type: "feedback" }>) => {
@@ -428,7 +429,18 @@ export function FlowAssistant({
               <X size={18} />
             </button>
           </header>
-          <div className="flow-list" ref={listRef} aria-live="polite">
+          <div
+            className="flow-list"
+            ref={listRef}
+            aria-live="polite"
+            // Like LINE: while typing, a swipe down on the messages puts the keyboard away.
+            onTouchStart={(e) => {
+              swipeY.current = e.touches[0].clientY;
+            }}
+            onTouchMove={(e) => {
+              if (document.activeElement === inputRef.current && e.touches[0].clientY - swipeY.current > 24) inputRef.current?.blur();
+            }}
+          >
             {!messages.length && (
               <div className="flow-empty">
                 <FlowMascot size={120} animated mood={mood === "idle" ? "happy" : mood} />

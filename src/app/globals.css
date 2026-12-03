@@ -8795,3 +8795,11 @@ a, button, input, select, textarea, label, [role="button"], [role="tab"] { touch
   .flow-kb .flow-empty svg { width: 64px; height: 64px; }
 }
 @media (max-width: 639px) and (prefers-reduced-motion: reduce) { .flow-panel { animation: none; } }
+/* phones: behind Safari's own bars above the keyboard, plain white instead of the page showing through */
+@media (max-width: 639px) {
+  .flow-scrim { display: block; background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; animation: none; }
+}
+/* phones: behind Safari's own bars above the keyboard, plain white instead of the page showing through */
+@media (max-width: 639px) {
+  .flow-scrim { display: block; background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; animation: none; }
+}
