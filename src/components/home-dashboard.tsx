@@ -194,6 +194,8 @@ export function HomeDashboard({
     [error, setError] = useState(""),
     [workFilter, setWorkFilter] = useState<"all" | "approve" | "review" | "follow">("all"),
     [calKey, setCalKey] = useState(0),
+    // Phones and tablets: the calendar and งานของฉัน live in a drawer opened from the left screen edge.
+    [side, setSide] = useState(false),
     // The calendar's day and period (วัน / สัปดาห์ / เดือน / ปี): every overview card totals that period.
     [period, setPeriod] = useState<Period>("month"),
     [picked, setPicked] = useState(todayIso),
@@ -247,8 +249,21 @@ export function HomeDashboard({
   const firstName = ctx.user.name.trim().split(/\s+/)[0] || ctx.user.name;
   const showWork = (f: "approve" | "review" | "follow") => {
     setWorkFilter(f);
-    document.getElementById("hd-work")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const phone = window.matchMedia("(max-width: 1024px)").matches;
+    if (phone) setSide(true);
+    setTimeout(() => document.getElementById("hd-work")?.scrollIntoView({ behavior: "smooth", block: "start" }), phone ? 320 : 0);
   };
+  useEffect(() => {
+    document.body.classList.toggle("li-drawer-lock", side);
+    if (!side) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setSide(false);
+    window.addEventListener("keydown", esc);
+    return () => {
+      window.removeEventListener("keydown", esc);
+      document.body.classList.remove("li-drawer-lock");
+    };
+  }, [side]);
+  const pendingApprovals = sample ? demo.extra.work.filter((w) => w.group === "approve" && w.status === "pending").length : extra?.counts.approve || 0;
   if (personal)
     return (
       <div className="hd hd-personal">
@@ -340,7 +355,21 @@ export function HomeDashboard({
           </section>
         )}
       </div>
-      <div className="hd-mid">
+      <div className={"hd-mid" + (side ? " side-open" : "")}>
+        {/* phones and tablets only: the tab on the left edge and the drawer it opens (computers: plain grid cards) */}
+        <button className="hd-edge" onClick={() => setSide(true)} aria-label="เปิดปฏิทินและงานของฉัน" aria-expanded={side}>
+          <CalendarDays size={18} />
+          <span>ปฏิทิน · งาน</span>
+          {pendingApprovals > 0 && <b>{pendingApprovals}</b>}
+        </button>
+        {side && <div className="hd-scrim" onClick={() => setSide(false)} aria-hidden="true" />}
+        <div className="hd-side">
+        <div className="hd-side-head">
+          <b>ปฏิทิน & งานของฉัน</b>
+          <button onClick={() => setSide(false)} aria-label="ปิด">
+            <X size={18} />
+          </button>
+        </div>
         <CalendarCard
           ctx={ctx}
           today={today}
@@ -354,6 +383,8 @@ export function HomeDashboard({
           selected={picked}
           setSelected={setPicked}
         />
+        <MyWork extra={vExtra} filter={workFilter} setFilter={setWorkFilter} navigate={navigate} />
+        </div>
         <Diary today={today} extra={vExtra} notify={notify} reload={loadExtra} />
         {vHome ? (
           <SalesCard today={today} home={vHome} />
@@ -362,7 +393,6 @@ export function HomeDashboard({
             <Loading />
           </section>
         )}
-        <MyWork extra={vExtra} filter={workFilter} setFilter={setWorkFilter} navigate={navigate} />
       </div>
       <div className="hd-bottom">
         <Alerts
