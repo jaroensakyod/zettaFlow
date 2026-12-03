@@ -151,23 +151,41 @@ export function FlowAssistant({
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("keydown", esc);
     const vv = window.visualViewport,
-      root = document.documentElement;
+      root = document.documentElement,
+      pageY = window.scrollY,
+      timers: ReturnType<typeof setTimeout>[] = [];
     const fit = () => {
       if (!vv) return;
-      root.style.setProperty("--flow-vvh", vv.height + "px");
-      root.style.setProperty("--flow-vvt", vv.offsetTop + "px");
+      // Keyboard closed (the visible area is back to about full height): sit at the top again. iPhone does not
+      // always report the last offset after the keyboard goes away, which left the card shifted down.
+      const closed = vv.height > window.innerHeight - 80;
+      root.style.setProperty("--flow-vvh", (closed ? window.innerHeight : vv.height) + "px");
+      root.style.setProperty("--flow-vvt", (closed ? 0 : vv.offsetTop) + "px");
+      if (closed && window.scrollY !== pageY) window.scrollTo(0, pageY);
+    };
+    // The keyboard animates in and out: measure again while it settles.
+    const settle = () => {
+      fit();
+      timers.push(...[60, 250, 500, 900].map((ms) => setTimeout(fit, ms)));
     };
     if (compact) {
       document.body.classList.add("flow-lock");
       fit();
-      vv?.addEventListener("resize", fit);
+      vv?.addEventListener("resize", settle);
       vv?.addEventListener("scroll", fit);
+      window.addEventListener("resize", settle);
+      document.addEventListener("focusin", settle);
+      document.addEventListener("focusout", settle);
     }
     return () => {
       document.removeEventListener("keydown", esc);
       document.body.classList.remove("flow-lock");
-      vv?.removeEventListener("resize", fit);
+      vv?.removeEventListener("resize", settle);
       vv?.removeEventListener("scroll", fit);
+      window.removeEventListener("resize", settle);
+      document.removeEventListener("focusin", settle);
+      document.removeEventListener("focusout", settle);
+      timers.forEach(clearTimeout);
       root.style.removeProperty("--flow-vvh");
       root.style.removeProperty("--flow-vvt");
     };
