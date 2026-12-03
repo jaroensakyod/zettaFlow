@@ -2222,3 +2222,15 @@
   .hd-top .hd-hello-ads { animation: none; }
   .hd-kpis.loading .hd-kc-value, .hd-kpis.loading .hd-kpi:not(.hd-kpi-period) .hd-kpi-value { opacity: 1; }
 }
+
+/* Phones and tablets: the greeting card is the same size as the sponsored card (the clock sets the row height),
+   so the first row looks the same whether the ad is open or closed. */
+@media (max-width: 1024px) {
+  .hd-top > .hd-hello:not(:has(.hd-hello-ads)) { min-height: 168px; padding: 12px 14px; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "av h1" "date date" "quote quote" "act act"; align-content: center; align-items: center; gap: 6px 10px; }
+  .hd-top > .hd-hello .hd-avatar-ring { grid-area: av; width: 46px; height: 46px; padding: 2px; }
+  .hd-top > .hd-hello .hd-hello-text { display: contents; }
+  .hd-top > .hd-hello .hd-hello-text h1 { grid-area: h1; margin: 0; font-size: 14px; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  .hd-top > .hd-hello .hd-hello-date { grid-area: date; margin: 0; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hd-top > .hd-hello .hd-hello-quote { grid-area: quote; margin: 0; font-size: 11.5px; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .hd-top > .hd-hello .hd-hello-actions { grid-area: act; margin: 0; }
+}
