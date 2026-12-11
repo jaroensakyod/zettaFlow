@@ -8853,3 +8853,18 @@ a, button, input, select, textarea, label, [role="button"], [role="tab"] { touch
   .support-panel header { padding-top: calc(12px + env(safe-area-inset-top)); }
 }
 @media (max-width: 1024px) and (prefers-reduced-motion: reduce) { .elite-support .support-panel { animation: none; } }
+
+/* Phones and tablets (≤1024px only): the page is drawn edge to edge (viewport-fit=cover), so in browsers
+   that lay their own bar or the notch over the page top (Google app, Chrome) the top bar starts below it. */
+@media (min-width: 721px) and (max-width: 1024px) {
+  .workspace-body > .topnav { height: calc(64px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
+}
+@media (max-width: 720px) {
+  .workspace-body > .topnav { padding-top: calc(10px + env(safe-area-inset-top)); }
+}
+@media (min-width: 681px) and (max-width: 1024px) {
+  header.lp-header { padding-top: calc(14px + env(safe-area-inset-top)); }
+}
+@media (max-width: 680px) {
+  header.lp-header { padding-top: calc(12px + env(safe-area-inset-top)); }
+}
