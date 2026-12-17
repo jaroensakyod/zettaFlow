@@ -1,0 +1,223 @@
+/* Only the network feed and its composer on phones. */
+.feed-fields:not([hidden]) { display: contents; }
+
+@media (max-width: 640px) {
+  .li, .feed-sheet {
+    --feed-violet: #6739e7;
+    --feed-line: #e2e1ed;
+  }
+  .li > .li-edge { display: none; }
+  .li-main { grid-template-columns: minmax(0, 1fr); }
+  .phone-heading, .phone-launch, .phone-author, .phone-filters {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .phone-heading h2 { margin: 0 auto 0 0; font-size: clamp(15px, 4.7vw, 20px); }
+  .phone-heading button {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    position: relative;
+    background: var(--th-surface, white);
+    border-radius: 50%;
+  }
+  .phone-heading button[aria-pressed=true] { color: var(--feed-violet); background: #eae3ff; }
+  .phone-heading b {
+    position: absolute;
+    top: -4px;
+    right: -3px;
+    background: #d82652;
+    color: white;
+    border-radius: 12px;
+    padding: 1px 5px;
+    font-size: 11px;
+  }
+  .li-main .li-toolbar { flex-wrap: nowrap; padding: 0; }
+  .li-main .li-search { min-width: 0; height: 44px; border-radius: 14px; background: var(--th-surface, white); }
+  .li-main .li-search input { min-width: 0; font-size: 16px; }
+  .li-main .li-search input::placeholder { font-size: 13px; }
+  .li-main .ip-trigger:not(.set) { width: 44px; height: 44px; padding: 0; background: var(--th-surface, white); }
+  .li-main .ip-trigger:not(.set) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+  .li-main .ip-trigger:not(.set) .lucide-chevron-down { display: none; }
+  .li-main .ip-trigger.set { max-width: 42vw; }
+  .phone-filters { overflow-x: auto; scrollbar-width: none; gap: 16px; border-bottom: 1px solid var(--th-line, #e4e2ec); }
+  .phone-filters button {
+    min-height: 42px;
+    background: transparent;
+    padding: 0;
+    color: var(--th-muted, #69677d);
+    border-bottom: 3px solid transparent;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex: none;
+  }
+  .phone-filters button[aria-pressed=true] { color: var(--accent); border-color: currentColor; }
+  .phone-launch {
+    border-radius: 20px;
+    padding: 16px;
+    color: white;
+    background: repeating-radial-gradient(circle at 100% -55%, transparent 0 20px, #ffffff1c 21px, transparent 22px 26px),
+      linear-gradient(110deg, #4420b1, #8555fa);
+    justify-content: space-between;
+  }
+  .phone-launch div, .phone-author div { min-width: 0; }
+  .phone-launch strong { font-size: clamp(14px, 4vw, 17px); }
+  .phone-launch small, .phone-author strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .phone-launch small { color: #f2eaff; font-size: 12px; }
+  .phone-launch button, .feed-sheet .phone-preview {
+    flex: none;
+    color: #5525c4;
+    background: white;
+    border-radius: 13px;
+    padding: 0 12px;
+    min-height: 44px;
+    font-weight: 700;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .li-main .li-post { display: flex; flex-direction: column; border-radius: 20px; overflow-wrap: anywhere; }
+  .li-main .li-gallery { margin: 12px 15px 0; order: 1; }
+  .li-main .li-slide { border-radius: 14px; overflow: hidden; }
+  .li-main .li-post > .li-counts, .li-main .li-post > .li-actions, .li-main .li-post > .li-thread { order: 2; }
+  .li-main .li-post-title { font-size: 17px; margin-top: 9px; }
+  .li-main .li-post-text p { font-size: 14px; }
+  .li-main .li-actions button { font-size: 11px; padding-inline: 2px; }
+  .phone-badge, .feed-sheet [data-kind] { --tone: #6740df; --pale: #f1edff; }
+  .phone-badge.job, .feed-sheet [data-kind=job] { --tone: #ad5505; --pale: #fff2df; }
+  .phone-badge.partner, .feed-sheet [data-kind=partner] { --tone: #067963; --pale: #dff8f0; }
+  .phone-badge {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 5px;
+    background: var(--pale);
+    color: var(--tone);
+    padding: 5px 10px;
+    font-weight: 700;
+    border-radius: 9px;
+    font-size: 12px;
+  }
+  .phone-post-kind { display: flex; align-items: center; justify-content: space-between; margin: 8px 16px 0; }
+  .phone-post-kind .phone-badge { align-self: center; }
+  .phone-post-kind button { min-height: 38px; padding: 0; color: var(--accent); background: transparent; gap: 4px; font-size: 12px; }
+  .modal.feed-sheet[open] {
+    --pad: clamp(12px, 5vw, 20px);
+    display: flex;
+    flex-direction: column;
+    margin: auto auto 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: min(95dvh, 100dvh - env(safe-area-inset-top));
+    overflow: hidden;
+    border: 0;
+    padding: 0;
+    border-radius: 28px 28px 0 0;
+    background: white;
+    color: #191831;
+  }
+  .feed-sheet .modal-heading, .phone-author {
+    flex: none;
+    background: linear-gradient(110deg, #fcfbff, #f1edff);
+    padding: 0 var(--pad) 13px;
+    margin: 0;
+  }
+  .feed-sheet .modal-heading { padding-block: 16px 8px; }
+  .feed-sheet .modal-heading h2 { color: #191831; font-size: 21px; }
+  .feed-sheet .modal-heading button { background: white; color: #514e69; border-radius: 50%; width: 40px; height: 40px; }
+  .phone-author { border-bottom: 1px solid #eeeafb; font-size: 14px; }
+  .phone-author small { display: flex; align-items: center; gap: 4px; color: #706e87; font-size: 12px; }
+  .feed-sheet .net-composer { display: flex; flex-direction: column; min-height: 0; }
+  .feed-sheet .feed-fields:not([hidden]), .phone-review {
+    display: block;
+    overflow: auto;
+    padding: 16px var(--pad);
+    overscroll-behavior: contain;
+    font-size: 14px;
+  }
+  .feed-sheet .net-kinds { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+  .feed-sheet .net-kinds button {
+    position: relative;
+    flex-direction: column;
+    border: 1px solid var(--feed-line);
+    border-radius: 16px;
+    font-size: clamp(11px, 3.25vw, 14px);
+    white-space: nowrap;
+    padding: 10px 0;
+    gap: 5px;
+    min-height: 94px;
+    color: #191831;
+    background: white;
+  }
+  .feed-sheet .net-kinds span, .feed-sheet .net-add-image > svg {
+    display: grid;
+    place-items: center;
+    width: 41px;
+    height: 41px;
+    border-radius: 14px;
+    background: var(--pale);
+    color: var(--tone);
+  }
+  .feed-sheet .net-kinds .active { border-color: var(--tone); box-shadow: inset 0 0 0 .5px var(--tone); background: var(--pale); color: var(--tone); }
+  .feed-sheet .net-kinds .active span, .feed-sheet .net-kinds .active > svg { background: var(--tone); color: white; }
+  .feed-sheet .net-kinds .active > svg { position: absolute; top: 6px; right: 6px; border-radius: 50%; padding: 2px; stroke-width: 3; }
+  .feed-sheet .feed-fields label { margin-top: 14px; font-size: 14px; color: #191831; min-width: 0; display: block; }
+  .feed-sheet label small, .feed-sheet .net-add-image small { font-size: 12px; color: #706e87; font-weight: 400; }
+  .feed-sheet .phone-count { float: right; }
+  .feed-sheet .form-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 0 10px; }
+  .feed-sheet .form-grid label:nth-child(3) { grid-column: 1/-1; }
+  .feed-sheet label :is(input, textarea, select) {
+    margin: 6px 0 0;
+    font-size: 16px;
+    padding: 11px;
+    color: #191831;
+    background-color: white;
+    border: 1px solid var(--feed-line);
+    border-radius: 13px;
+    min-height: 46px;
+    font-weight: 400;
+  }
+  .feed-sheet label textarea { min-height: 100px; resize: vertical; }
+  .feed-sheet label :is(input, textarea)::placeholder { font-size: 14px; color: #85859a; }
+  .feed-sheet label :is(input, textarea, select):focus { border-color: var(--feed-violet); box-shadow: 0 0 0 3px #7545fa12; }
+  .feed-sheet .net-add-image {
+    width: 100%;
+    height: auto;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 13px;
+    text-align: left;
+    background: #faf9ff;
+    border: 1px dashed #c9bbf7;
+    color: var(--feed-violet);
+    border-radius: 14px;
+    font-size: 14px;
+  }
+  .feed-sheet .net-add-image > svg { padding: 9px; background: #ede7ff; }
+  .feed-sheet .net-add-image small { display: block; }
+  .feed-sheet .net-add-image b { margin-left: auto; font-size: 12px; }
+  .feed-sheet .form-error:empty { display: none; }
+  .feed-sheet .form-error { margin: 0 var(--pad); }
+  .feed-sheet .modal-footer {
+    margin: 0;
+    padding: 13px var(--pad) max(16px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--feed-line);
+    box-shadow: 0 -6px 15px #1c105205;
+    flex-wrap: nowrap;
+    flex: none;
+  }
+  .feed-sheet .modal-footer button { min-height: 50px; border-radius: 14px; font-size: 14px; }
+  .feed-sheet .phone-preview { background: #f1edff; }
+  .feed-sheet .modal-footer .primary { flex: 1; background: linear-gradient(105deg, #7748f8, #5826d8); color: white; }
+  .phone-review { overflow-wrap: anywhere; }
+  .phone-review p { white-space: pre-wrap; }
+  .phone-review img { display: block; width: 100%; border-radius: 14px; margin-top: 12px; }
+}
+@media (max-width: 640px) and (max-height: 735px) {
+  .feed-sheet .modal-heading { padding-block: 8px 4px; }
+  .feed-sheet .net-kinds button { min-height: 76px; padding-block: 6px; }
+  .feed-sheet .feed-fields label { margin-top: 10px; }
+  .feed-sheet label textarea { min-height: 80px; }
+}

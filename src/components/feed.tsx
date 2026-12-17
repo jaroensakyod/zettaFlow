@@ -1,6 +1,8 @@
 "use client";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
+  Globe2,
+  ImagePlus,
   Image as ImageIcon,
   BriefcaseBusiness,
   Handshake,
@@ -193,6 +195,23 @@ export const lineLink = (id: string) => {
   return "https://line.me/R/ti/p/" + (v.startsWith("@") ? "@" + encodeURIComponent(v.slice(1)) : "~" + encodeURIComponent(v));
 };
 
+function usePhoneFeed() {
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 640px)");
+    const sync = () => setPhone(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+  return phone;
+}
+
+function FeedBadge({ kind }: { kind: FeedKind }) {
+  const Icon = kind === "job" ? BriefcaseBusiness : kind === "partner" ? Handshake : Newspaper;
+  return <span className={"phone-badge " + kind}><Icon size={16} />{kindLabel[kind]}</span>;
+}
+
 export function Feed({
   ctx,
   notify,
@@ -202,6 +221,7 @@ export function Feed({
   notify: (s: string) => void;
   navigate: (v: string) => void;
 }) {
+  const phone = usePhoneFeed();
   const [tab, setTab] = useState<Tab>("all"),
     [posts, setPosts] = useState<FeedPost[] | null>(null),
     [more, setMore] = useState(false),
@@ -440,7 +460,22 @@ export function Feed({
       </aside>
 
       <section className="li-main" aria-label="อัปเดตล่าสุด">
-        {writer && (
+        {phone && (
+          <div className="phone-heading">
+            <h2>เครือข่ายธุรกิจ</h2>
+            <button aria-label="เมนูและการแจ้งเตือน" onClick={() => setDrawer("left")}>
+              <Bell size={19} />{unseen("all") > 0 && <b>{unseen("all")}</b>}
+            </button>
+            <button aria-label="โอกาสและบริษัทแนะนำ" onClick={() => setDrawer("right")}><Sparkles size={19} /></button>
+            <button aria-label="ที่บันทึกไว้" aria-pressed={tab === "saved"} onClick={() => setTab(tab === "saved" ? "all" : "saved")}>
+              <Bookmark size={19} />
+            </button>
+            <button aria-label="ดูโปรไฟล์บริษัท" onClick={() => navigate("profile")}>
+              <CompanyLogo id={ctx.company.id} name={ctx.company.name} logo={logo} size={36} />
+            </button>
+          </div>
+        )}
+        {writer && !phone && (
           <section className="card li-start">
             <div className="li-start-top">
               <button className="li-profile-link" onClick={() => navigate("profile")} aria-label="ดูหน้าโปรไฟล์บริษัทเรา" title="หน้าโปรไฟล์บริษัทเรา">
@@ -464,9 +499,9 @@ export function Feed({
           <label className="li-search">
             <Search size={15} />
             <span className="sr-only">ค้นหาในเครือข่าย</span>
-            <input placeholder="ค้นหาบริษัทหรืออัปเดต" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input placeholder={phone ? "ค้นหาบริษัท งาน หรือพาร์ทเนอร์" : "ค้นหาบริษัทหรืออัปเดต"} value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
-          <label className="li-select">
+          {!phone && <label className="li-select">
             <span className="sr-only">หมวดอัปเดต</span>
             <select value={tab} onChange={(e) => setTab(e.target.value as Tab)}>
               {tabs.map(([key, label]) => (
@@ -475,9 +510,26 @@ export function Feed({
                 </option>
               ))}
             </select>
-          </label>
+          </label>}
           <IndustryPicker value={industry} onChange={setIndustry} />
         </div>
+        {phone && (
+          <>
+            <nav className="phone-filters" aria-label="หมวดอัปเดต">
+              {tabs.map(([key, label]) => (
+                <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>
+              ))}
+            </nav>
+            {writer && (
+              <section className="phone-launch">
+                <div><strong>วันนี้อยากแชร์อะไร?</strong><small>โพสต์ในนาม {ctx.company.name}</small></div>
+                <button onClick={() => setComposing(tab === "partner" || tab === "job" ? tab : "post")}>
+                  <Plus size={19} />สร้างโพสต์
+                </button>
+              </section>
+            )}
+          </>
+        )}
         {industry && mainGroup && (
           <p className="ip-scope">
             แสดงโพสต์จาก <b>{industryLabel(industry)}</b>
@@ -495,6 +547,8 @@ export function Feed({
             <Fragment key={p.id}>
               <PostCard
                 post={p}
+                onCompose={phone && writer ? setComposing : undefined}
+                phone={phone}
                 ctx={ctx}
                 notify={notify}
                 navigate={navigate}
@@ -577,6 +631,8 @@ export function Feed({
             {discover.map((p) => (
               <PostCard
                 key={"d" + p.id}
+                phone={phone}
+                onCompose={phone && writer ? setComposing : undefined}
                 post={p}
                 ctx={ctx}
                 notify={notify}
@@ -787,9 +843,13 @@ export function Composer({
   onPosted: (kind: FeedKind) => void;
   initialKind?: FeedKind;
 }) {
+  const phone = usePhoneFeed();
+  const [preview, setPreview] = useState(false);
+  const reviewing = phone && preview;
   const [kind, setKind] = useState<FeedKind>(initialKind),
     [body, setBody] = useState(""),
     [meta, setMeta] = useState({ title: "", location: "", budget: "", employment: "full" }),
+    [preparing, setPreparing] = useState(false),
     [images, setImages] = useState<{ blob: Blob; url: string }[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -797,11 +857,18 @@ export function Composer({
     urls = useRef<string[]>([]);
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
   return (
-    <Modal title="ลงอัปเดตบริษัท" onClose={onClose}>
+    <Modal title={reviewing ? "ตัวอย่างโพสต์" : "ลงอัปเดตบริษัท"} onClose={onClose} className="feed-sheet">
+      {phone && (
+        <div className="phone-author">
+          <CompanyLogo id={ctx.company.id} name={ctx.company.name} logo={String(ctx.company.profile.logo || "")} size={36} />
+          <div><strong>{ctx.company.name}</strong><small><Globe2 size={13} /> บริษัทในเครือข่ายมองเห็นโพสต์นี้</small></div>
+        </div>
+      )}
       <form
         className="net-composer"
         onSubmit={async (e) => {
           e.preventDefault();
+          if (busy || preparing || !body.trim()) return;
           setBusy(true);
           try {
             const form = new FormData();
@@ -824,115 +891,152 @@ export function Composer({
           }
         }}
       >
-        <div className="net-kinds" role="radiogroup" aria-label="ประเภทอัปเดต">
-          {kinds.map(([key, label, Ico]) => (
-            <button
-              key={key}
-              type="button"
-              role="radio"
-              aria-checked={kind === key}
-              className={kind === key ? "active" : ""}
-              onClick={() => setKind(key)}
-            >
-              <Ico size={17} />
-              {label}
-            </button>
-          ))}
-        </div>
-        <label>
-          {kind === "job" ? "ตำแหน่งงาน" : kind === "partner" ? "กำลังหาอะไร" : "หัวข้อ"}
-          <input
-            required={kind !== "post"}
-            maxLength={120}
-            placeholder={
-              kind === "job" ? "เช่น บาริสต้า 2 ตำแหน่ง" : kind === "partner" ? "เช่น หา Supplier ไม้อัด 3 สาขา" : "เช่น เปิดโชว์รูมใหม่ที่บางนา"
-            }
-            value={meta.title}
-            onChange={(e) => setMeta({ ...meta, title: e.target.value })}
-          />
-        </label>
-        <label>
-          รายละเอียด
-          <textarea
-            required
-            rows={5}
-            maxLength={5000}
-            placeholder={kind === "job" ? "หน้าที่ คุณสมบัติ และวิธีสมัคร" : "เล่ารายละเอียดให้บริษัทอื่นเข้าใจ"}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-          />
-        </label>
-        {kind !== "post" && (
-          <div className="form-grid">
-            <label>
-              สถานที่
-              <input maxLength={120} placeholder="จังหวัด / ย่าน" value={meta.location} onChange={(e) => setMeta({ ...meta, location: e.target.value })} />
-            </label>
-            <label>
-              {kind === "job" ? "ค่าจ้าง" : "งบประมาณ"}
-              <input maxLength={120} placeholder="ไม่บังคับ" value={meta.budget} onChange={(e) => setMeta({ ...meta, budget: e.target.value })} />
-            </label>
-            {kind === "job" && (
-              <label>
-                รูปแบบงาน
-                <select value={meta.employment} onChange={(e) => setMeta({ ...meta, employment: e.target.value })}>
-                  {Object.entries(employmentLabels).map(([key, label]) => (
-                    <option key={key} value={key}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-          </div>
+        {reviewing && (
+          <section className="phone-review">
+            <FeedBadge kind={kind} />
+            {meta.title && <h3>{meta.title}</h3>}
+            <p>{body}</p>
+            {kind !== "post" && <small>{[meta.location, meta.budget, kind === "job" && employmentLabels[meta.employment]].filter(Boolean).join(" · ")}</small>}
+            {images.map((img, i) => <img key={img.url} src={img.url} alt={`รูปที่ ${i+1}`} />)}
+          </section>
         )}
-        <div className="net-previews">
-          {images.map((img, n) => (
-            <span key={img.url}>
-              <img src={img.url} alt={`รูปที่ ${n + 1}`} />
-              <button type="button" aria-label="เอารูปออก" onClick={() => setImages(images.filter((_, i) => i !== n))}>
-                <X size={13} />
+        <div className="feed-fields" hidden={reviewing}>
+          {phone && <strong>ประเภทโพสต์</strong>}
+          <div className="net-kinds" role="radiogroup" aria-label="ประเภทอัปเดต">
+            {kinds.map(([key, label, Ico]) => (
+              <button
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={kind === key}
+                data-kind={key}
+                className={kind === key ? "active" : ""}
+                onClick={() => setKind(key)}
+              >
+                {phone ? (
+                  <>
+                    <span><Ico size={24} /></span>
+                    {kind === key && <Check size={16} />}
+                  </>
+                ) : <Ico size={17} />}
+                {label}
               </button>
-            </span>
-          ))}
-          {images.length < FEED_MAX_IMAGES && (
-            <button type="button" className="net-add-image" onClick={() => fileRef.current?.click()}>
-              <ImageIcon size={18} />
-              เพิ่มรูป ({images.length}/{FEED_MAX_IMAGES})
-            </button>
-          )}
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            multiple
-            className="sr-only"
-            tabIndex={-1}
-            onChange={async (e) => {
-              const picked = [...(e.target.files || [])].slice(0, FEED_MAX_IMAGES - images.length);
-              e.target.value = "";
-              try {
-                const out: { blob: Blob; url: string }[] = [];
-                for (const f of picked) {
-                  const blob = await shrink(f);
-                  const url = URL.createObjectURL(blob);
-                  urls.current.push(url);
-                  out.push({ blob, url });
-                }
-                setImages((list) => [...list, ...out]);
-              } catch (err) {
-                setError((err as Error).message);
+            ))}
+          </div>
+          <label>
+            {kind === "job" ? "ตำแหน่งงาน" : kind === "partner" ? "กำลังหาอะไร" : "หัวข้อ"}
+            {phone && (kind === "post" ? <small> (ไม่บังคับ)</small> : " *")}
+            <input
+              required={kind !== "post"}
+              maxLength={120}
+              placeholder={
+                kind === "job" ? "เช่น บาริสต้า 2 ตำแหน่ง" : kind === "partner" ? (phone ? "เช่น หาโรงงานผลิตกล่องสกินแคร์" : "เช่น หา Supplier ไม้อัด 3 สาขา") : "เช่น เปิดโชว์รูมใหม่ที่บางนา"
               }
-            }}
-          />
+              value={meta.title}
+              onChange={(e) => setMeta({ ...meta, title: e.target.value })}
+            />
+          </label>
+          <label>
+            รายละเอียด{phone && <> *<small className="phone-count">{body.length.toLocaleString("en-US")} / 5,000</small></>}
+            <textarea
+              required
+              rows={phone ? 3 : 5}
+              maxLength={5000}
+              placeholder={kind === "job" ? "หน้าที่ คุณสมบัติ และวิธีสมัคร"
+                : !phone ? "เล่ารายละเอียดให้บริษัทอื่นเข้าใจ"
+                : kind === "post" ? "เล่าเรื่องราวหรือผลงานของบริษัท…" : "ระบุจำนวน สเปก และสิ่งที่ต้องการจากคู่ค้า…"}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
+          </label>
+          {kind !== "post" && (
+            <div className="form-grid">
+              <label>
+                สถานที่
+                <input maxLength={120} placeholder="จังหวัด / ย่าน" value={meta.location} onChange={(e) => setMeta({ ...meta, location: e.target.value })} />
+              </label>
+              <label>
+                {kind === "job" ? "ค่าจ้าง" : "งบประมาณ"}
+                <input maxLength={120} placeholder="ไม่บังคับ" value={meta.budget} onChange={(e) => setMeta({ ...meta, budget: e.target.value })} />
+              </label>
+              {kind === "job" && (
+                <label>
+                  รูปแบบงาน
+                  <select value={meta.employment} onChange={(e) => setMeta({ ...meta, employment: e.target.value })}>
+                    {Object.entries(employmentLabels).map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
+          <div className="net-previews">
+            {images.map((img, n) => (
+              <span key={img.url}>
+                <img src={img.url} alt={`รูปที่ ${n + 1}`} />
+                <button type="button" aria-label="เอารูปออก" onClick={() => setImages(images.filter((_, i) => i !== n))}>
+                  <X size={13} />
+                </button>
+              </span>
+            ))}
+            {images.length < FEED_MAX_IMAGES && (
+              <button type="button" className="net-add-image" disabled={preparing || busy} onClick={() => fileRef.current?.click()}>
+                {phone ? (
+                  <>
+                    <ImagePlus size={24} />
+                    <span>เพิ่มรูปภาพ<small>แตะเพื่อเลือกจากเครื่อง</small></span>
+                    <b>{images.length} / {FEED_MAX_IMAGES}</b>
+                  </>
+                ) : <><ImageIcon size={18} />เพิ่มรูป ({images.length}/{FEED_MAX_IMAGES})</>}
+              </button>
+            )}
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              multiple
+              className="sr-only"
+              tabIndex={-1}
+              onChange={async (e) => {
+                setPreparing(true);
+                const picked = [...(e.target.files || [])].slice(0, FEED_MAX_IMAGES - images.length);
+                e.target.value = "";
+                try {
+                  const out: { blob: Blob; url: string }[] = [];
+                  for (const f of picked) {
+                    const blob = await shrink(f);
+                    const url = URL.createObjectURL(blob);
+                    urls.current.push(url);
+                    out.push({ blob, url });
+                  }
+                  setImages((list) => [...list, ...out]);
+                } catch (err) {
+                  setError((err as Error).message);
+                } finally {
+                  setPreparing(false);
+                }
+              }}
+            />
+          </div>
         </div>
         <p className="form-error" role="alert">
           {error}
         </p>
         <div className="modal-footer">
-          <span className="muted">ลงในนาม {ctx.company.name} · บริษัทอื่นในเครือข่ายเห็นได้</span>
-          <button className="primary" disabled={busy || !body.trim()}>
-            {busy ? "กำลังลง…" : "ลงอัปเดต"}
+          {phone ? (
+            <button type="button" className="phone-preview" disabled={busy || preparing} onClick={(e) => {
+              if (reviewing || e.currentTarget.form?.reportValidity()) {
+                setPreview(!reviewing);
+              }
+            }}>
+              {reviewing ? <><ChevronLeft size={18} />แก้ไข</> : <><Eye size={18} />ดูตัวอย่าง</>}
+            </button>
+          ) : <span className="muted">ลงในนาม {ctx.company.name} · บริษัทอื่นในเครือข่ายเห็นได้</span>}
+          <button className="primary" disabled={busy || preparing || !body.trim()}>
+            {phone && <Send size={18} />}{busy ? "กำลังลง…" : "ลงอัปเดต"}
           </button>
         </div>
       </form>
@@ -941,6 +1045,8 @@ export function Composer({
 }
 
 export function PostCard({
+  phone = false,
+  onCompose,
   post: p,
   ctx,
   notify,
@@ -956,6 +1062,8 @@ export function PostCard({
   onMessage?: () => void;
   /** Small label above the post, e.g. why it is recommended. */
   hint?: string;
+  phone?: boolean;
+  onCompose?: (kind: FeedKind) => void;
   post: FeedPost;
   ctx: Context;
   notify: (s: string) => void;
@@ -1105,6 +1213,12 @@ export function PostCard({
           )}
         </div>
       </header>
+      {phone && (
+        <div className="phone-post-kind">
+          <FeedBadge kind={p.kind} />
+          {onCompose && <button onClick={() => onCompose(p.kind)}><Plus size={15} />โพสต์ประเภทนี้</button>}
+        </div>
+      )}
       {count > 0 && (
         <div className="li-gallery">
           <div className="li-slide">
