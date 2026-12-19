@@ -270,6 +270,31 @@ export class Tenant {
     const rows = await this.sql.all<Row>(`SELECT ${cols} FROM "${table}" t WHERE (${f.sql})${tail}`, f.params);
     return rows.map((row) => decode<T>(m, row));
   }
+  // Background workers merge two ordered index ranges, skipping completed jobs.
+  // rowid preserves insertion order for ties. The caller still claims each lease
+  // conditionally before using the job payload.
+  async ingestionCandidates(now: string, id: string | null) {
+    const source = "SELECT id, status, attempts, created_at, rowid AS seq FROM ingestions WHERE attempts < 5" + (id ? " AND id = ?" : "");
+    return this.sql.all<{ id: string; status: string; attempts: number }>(
+      `${source} AND status = 'queued'
+       UNION ALL
+       ${source} AND status = 'processing' AND lease_until < ?
+       ORDER BY created_at, seq LIMIT 3`,
+      id ? [id, id, now] : [now],
+    );
+  }
+
+  async notificationCandidates(now: string) {
+    const source = "SELECT id, status, attempts, lease_until, created_at, rowid AS seq FROM notification_outbox WHERE attempts < 5 AND next_at <= ?";
+    return this.sql.all<{ id: string; status: string; attempts: number; lease_until: string | null }>(
+      `${source} AND status = 'queued'
+       UNION ALL
+       ${source} AND status = 'processing' AND julianday(lease_until) < julianday(?)
+       ORDER BY created_at, seq LIMIT 5`,
+      [now, now, now],
+    );
+  }
+
   /** count(*) over any company's rows (put company_id in `where` to count one company). */
   async countGlobal(table: string, where?: Record<string, Cond>): Promise<number> {
     const m = meta(table),

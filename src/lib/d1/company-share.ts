@@ -173,9 +173,7 @@ export type Notification = { id: string; company_id: string; target: string; bod
 export async function claimNotifications(sql: Sql): Promise<Notification[]> {
   const t = serviceTenant(sql),
     stamp = now();
-  const due = (await t.selectGlobal<Notification>("notification_outbox", { where: { attempts: { op: "<", value: 5 }, next_at: { op: "<=", value: stamp } }, order: [["created_at", "asc"]] }))
-    .filter((n) => n.status === "queued" || (n.status === "processing" && n.lease_until !== null && ms(n.lease_until) < ms(stamp)))
-    .slice(0, 5);
+  const due = await t.notificationCandidates(stamp);
   const out: Notification[] = [];
   const lease = new Date(ms(stamp) + 120000).toISOString();
   for (const n of due) {

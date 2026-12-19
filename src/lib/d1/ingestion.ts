@@ -139,9 +139,7 @@ export async function claimIngestion(sql: Sql, id: string | null = null): Promis
   const g = systemTenant(sql),
     now = stamp();
   await g.updateGlobal("ingestions", { status: "processing", lease_until: { op: "<", value: now }, attempts: { op: ">=", value: 5 } }, { status: "failed", error: "ประมวลผลหมดเวลาหลายครั้ง กรุณาลองใหม่" });
-  const ready = (await g.selectGlobal<Ingestion>("ingestions", { where: { attempts: { op: "<", value: 5 }, ...(id ? { id } : {}) }, order: [["created_at", "asc"]] }))
-    .filter((i) => i.status === "queued" || (i.status === "processing" && i.lease_until !== null && i.lease_until < now))
-    .slice(0, 3);
+  const ready = await g.ingestionCandidates(now, id);
   if (!ready.length) return [];
   const lease = new Date(Date.parse(now) + 5 * 60000).toISOString();
   const stmts: Stmt[] = [];
