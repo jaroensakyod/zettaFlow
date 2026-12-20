@@ -47,7 +47,11 @@ function checkHeader(header: DataView, limit: number) {
 export function checkAdMovie(view: DataView, limit = maxAdSeconds) {
   const file = boxes(view);
   assert(file.some(b => b.type === "mdat" && b.data.byteLength) && !file.some(b => b.type === "moof"), invalid);
-  const movie = boxes(one(file, "moov"));
+  checkMovieMetadata(one(file, "moov"), limit);
+}
+
+export function checkMovieMetadata(metadata: DataView, limit: number) {
+  const movie = boxes(metadata);
   checkHeader(one(movie, "mvhd"), limit);
   let video = false;
   for (const track of movie.filter(b => b.type === "trak")) {

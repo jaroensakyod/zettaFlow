@@ -2,7 +2,7 @@
 
 import { ImagePlus, RefreshCw, Trash2, Video } from "lucide-react";
 import { useRef } from "react";
-import { durationError, maxAdBytes, maxAdSeconds, type AdMedia } from "@/lib/ad-media";
+import { durationError, maxAdBytes, maxAdSeconds, maxStoryBytes, maxStorySeconds, type AdMedia } from "@/lib/ad-media";
 
 export type Attachment = AdMedia & { file: File; width: number; height: number; duration?: number };
 
@@ -25,7 +25,9 @@ function readVideo(url: string, limit: number) {
 }
 
 export async function prepareAttachment(file: File, limit = maxAdSeconds): Promise<Attachment> {
-  if (!file.size || file.size > maxAdBytes) throw Error("กรุณาเลือกไฟล์ขนาดไม่เกิน 20 MB");
+  if (limit === maxStorySeconds) {
+    if (!file.size || file.size > maxStoryBytes) throw Error("เปิดไฟล์นี้ไม่ได้ ลองเลือกไฟล์ที่เล็กลง");
+  } else if (!file.size || file.size > maxAdBytes) throw Error("กรุณาเลือกไฟล์ขนาดไม่เกิน 20 MB");
   if (["video/mp4", "video/quicktime"].includes(file.type)) {
     const url = URL.createObjectURL(file);
     try {

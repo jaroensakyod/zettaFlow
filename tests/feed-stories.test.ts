@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { storyChunk } from "../src/lib/ad-media";
+import { movie, box } from "./story-movie";
 import type { Context } from "../src/lib/types";
 
 test("story visibility, ownership, playback ranges and expiry", async t => {
@@ -44,5 +46,29 @@ test("story visibility, ownership, playback ranges and expiry", async t => {
   await db.run("UPDATE feed_stories SET expires_at=1");
   await assert.rejects(stories(a, new Request(url), again.id), /หมดอายุ/);
   await purgeStories();
+  assert.deepEqual(await (await d1Blobs()).list("stories/"), []);
+
+  // A large file with metadata spanning two chunks, served back as one byte stream.
+  const bytes = Buffer.concat([box("free", Buffer.alloc(storyChunk - 25)), Buffer.from(await movie(60000).arrayBuffer())]);
+  const init = () => new Request(url, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ size: bytes.length, mime: "video/mp4" }) });
+  const token = (await (await stories(a, init())).json()).id;
+  const put = (i: number) => new Request(url, { method: "PUT", headers: { "x-story-part": String(i) },
+    body: bytes.subarray(i * storyChunk, (i + 1) * storyChunk) });
+  const finish = () => new Request(url, { method: "POST" });
+  await assert.rejects(stories(b, put(0), token));
+  await stories(a, put(0), token);
+  await assert.rejects(stories(a, put(0), token));
+  await assert.rejects(stories(a, finish(), token));
+  await purgeStories();
+  assert.deepEqual(await (await stories(b, new Request(url))).json(), []);
+  await assert.rejects(stories(b, new Request(url), token), /หมดอายุ/);
+  await stories(a, put(1), token);
+  assert.equal((await stories(a, finish(), token)).status, 201);
+  await assert.rejects(stories(a, put(1), token));
+  const playback = await stories(b, new Request(url, { headers: { Range: `bytes=${storyChunk-5}-${storyChunk+8}` } }), token);
+  assert.equal(playback.status, 206);
+  assert.deepEqual(Buffer.from(await playback.arrayBuffer()), bytes.subarray(storyChunk-5,storyChunk+9));
+  await stories(a, del, token);
   assert.deepEqual(await (await d1Blobs()).list("stories/"), []);
 });

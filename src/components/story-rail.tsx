@@ -2,15 +2,41 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, Film, Pause, Play, Plus, Trash2, Volume2, VolumeX } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImagePlus, Send, Pause, Play, Plus, Trash2, Volume2, VolumeX } from "lucide-react";
 import { api, Modal } from "./shared";
 import { prepareAttachment, type Attachment } from "./ad-media";
-import { maxStorySeconds } from "@/lib/ad-media";
+import { durationError, maxStorySeconds, storyChunk } from "@/lib/ad-media";
 import type { Story } from "@/lib/stories";
 import type { Context } from "@/lib/types";
 
 const path = "/feed/stories";
+function shareError(e: unknown) {
+  if (e instanceof TypeError) return "ส่งไฟล์ไม่ได้ ลองเชื่อมต่อใหม่อีกครั้ง";
+  const message = (e as Error).message;
+  return message === durationError(maxStorySeconds) ? "คลิปยาวเกินไป ลองตัดให้สั้นลง" : message;
+}
 const media = (s: Story) => "/api" + path + "/" + s.id;
+
+async function share(file: File, progress: (n: number) => void): Promise<string> {
+  const send = async (url: string, init: RequestInit) => {
+    const res = await fetch("/api" + url, init);
+    const result = await res.json().catch(() => null);
+    if (!res.ok || !result) throw Error(result?.error || "แชร์ไม่สำเร็จ ลองอีกครั้ง");
+    return result;
+  };
+  if (file.size <= storyChunk) {
+    const form = new FormData();
+    form.append("media", file);
+    return (await send(path, { method: "POST", body: form })).id;
+  }
+  const { id } = await api(path, { method: "POST", body: { size: file.size, mime: file.type } });
+  for (let offset = 0; offset < file.size; offset += storyChunk) {
+    const part = file.slice(offset, offset + storyChunk);
+    await send(path + "/" + id, { method: "PUT", body: part, headers: { "X-Story-Part": String(offset / storyChunk) } });
+    progress(Math.floor((offset + part.size) * 99 / file.size));
+  }
+  return (await send(path + "/" + id, { method: "POST" })).id;
+}
 
 function ClipCover({ story }: { story: Story }) {
   const ref = useRef<HTMLVideoElement>(null);
@@ -32,6 +58,8 @@ export function StoryRail({ ctx, notify }: { ctx: Context; notify: (message: str
   const [offline, setOffline] = useState(false);
   const [current, setCurrent] = useState("");
   const [draft, setDraft] = useState<Attachment>();
+  const [composing, setComposing] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -67,8 +95,9 @@ export function StoryRail({ ctx, notify }: { ctx: Context; notify: (message: str
     if (!file || busy) return;
     setBusy(true);
     setError("");
+    setDraft(undefined);
     try { setDraft(await prepareAttachment(file, maxStorySeconds)); }
-    catch (e) { setError((e as Error).message); }
+    catch (e) { setError(shareError(e)); }
     finally { setBusy(false); }
   }
   async function publish() {
@@ -76,15 +105,21 @@ export function StoryRail({ ctx, notify }: { ctx: Context; notify: (message: str
     setBusy(true);
     setError("");
     try {
-      const form = new FormData();
-      form.append("media", draft.file);
-      const res = await fetch("/api" + path, { method: "POST", body: form });
-      if (!res.ok) throw Error((await res.json().catch(() => null))?.error || "อัปโหลดไม่สำเร็จ กรุณาลองอีกครั้ง");
+      setProgress(0);
+      const id = await share(draft.file, setProgress);
+      request.current++;
+      const posted: Story = {
+        id, mine: true, companyId: ctx.company.id, company: ctx.company.name, logo: !!ctx.company.profile.logo,
+        author: ctx.user.name && ctx.user.name !== ctx.user.email ? ctx.user.name : ctx.company.name,
+        video: draft.video, expires: Date.now() + 86400000,
+      };
+      setItems(old => [posted, ...old.filter(s => s.id !== id)]);
+      setOffline(false);
+      setComposing(false);
       setDraft(undefined);
-      await load();
       rail.current?.scrollTo({ left: 0 });
       notify("แชร์สตอรี่แล้ว");
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(shareError(e)); }
     finally { setBusy(false); }
   }
   async function remove() {
@@ -98,15 +133,15 @@ export function StoryRail({ ctx, notify }: { ctx: Context; notify: (message: str
     } catch (e) { notify((e as Error).message); }
   }
   if (!writer && !items.length && !offline) return null;
+  const picker = <input hidden type="file" ref={input} accept="image/jpeg,image/png,image/webp,image/heic,image/heif,video/mp4,video/quicktime"
+    onChange={e => { void select(e.target.files?.[0]); e.target.value = ""; }} />;
   return <>
     <div ref={rail} className="story-rail" aria-label="สตอรี่เครือข่ายธุรกิจ">
       {writer && <>
-        <input hidden type="file" ref={input} accept="image/jpeg,image/png,image/webp,image/heic,image/heif,video/mp4,video/quicktime"
-          onChange={e => { void select(e.target.files?.[0]); e.target.value = ""; }} />
-        <button className="story-create" disabled={busy} onClick={() => input.current?.click()}>
-          <span><Plus size={20}/></span>{busy && !draft ? "กำลังเตรียม…" : "สร้างสตอรี่"}
+        {picker}
+        <button className="story-create" disabled={busy} onClick={() => { setComposing(true); input.current?.click(); }}>
+          <span><Plus size={24}/></span>สร้างสตอรี่
         </button>
-        {!items.length && <div className="story-invite"><b><Film size={16}/> แชร์ช่วงเวลาธุรกิจ</b>รูปหรือคลิปไม่เกิน 1 นาที<br/>สูงสุด 20 MB · แสดง 24 ชม.</div>}
       </>}
       {items.map(s => <button className="story-tile" key={s.id} onClick={() => setCurrent(s.id)}
         aria-label={`ดูสตอรี่ ${s.author} · ${s.company}`}>
@@ -116,12 +151,22 @@ export function StoryRail({ ctx, notify }: { ctx: Context; notify: (message: str
       </button>)}
     </div>
     {offline && <button className="story-retry" onClick={load}>โหลดสตอรี่ไม่ได้ · แตะเพื่อลองอีกครั้ง</button>}
-    {error && !draft && <p className="story-error" role="alert">{error}</p>}
-    {draft && createPortal(<Modal className="story-compose" title="สร้างสตอรี่" onClose={() => { if (!busy) { setDraft(undefined); setError(""); } }}>
-      {draft.video ? <video playsInline controls src={draft.url + "#t=0.001"}/> : <img src={draft.url} alt="ตัวอย่างสตอรี่"/>}
-      <p>{ctx.company.name} · ทุกบริษัทในเครือข่ายเห็นได้ 24 ชม.</p>
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <button className="primary" disabled={busy} onClick={publish}>{busy ? "กำลังอัปโหลด…" : "แชร์สตอรี่"}</button>
+    {composing && createPortal(<Modal className="story-compose" title="สร้างสตอรี่" onClose={() => {
+      if (!busy) { setComposing(false); setDraft(undefined); setError(""); }
+    }}>
+      <div className="story-preview">
+        {draft ? draft.video
+          ? <video playsInline autoPlay muted loop controls src={draft.url + "#t=0.001"}/>
+          : <><img className="story-blur" src={draft.url} alt=""/><img src={draft.url} alt="ตัวอย่างสตอรี่"/></>
+          : busy ? <span>กำลังเตรียม…</span> : <button onClick={() => input.current?.click()}><ImagePlus/> เลือกรูปหรือวิดีโอ</button>}
+      </div>
+      {error && <p className="story-error" role="alert">{error}</p>}
+      <div className="story-actions">
+        <button type="button" disabled={busy} onClick={() => input.current?.click()} aria-label="เปลี่ยนรูปหรือวิดีโอ"><ImagePlus size={22}/></button>
+        <button className="primary" disabled={busy || !draft} onClick={publish}>
+          {busy && draft ? progress ? `กำลังแชร์ ${progress}%` : "กำลังแชร์…" : <>แชร์สตอรี่ <Send size={17}/></>}
+        </button>
+      </div>
     </Modal>, document.body)}
     {active && createPortal(<StoryPlayer key={active.id} story={active} first={index === 0}
       move={delta => setCurrent(items[index + delta]?.id || "")} close={() => setCurrent("")}

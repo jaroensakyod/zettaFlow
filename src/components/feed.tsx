@@ -520,7 +520,7 @@ export function Feed({
             <section className="story-zone">
               {writer && (
                 <div className="phone-launch">
-                  <div><strong>วันนี้อยากแชร์อะไร?</strong><small>โพสต์ในนาม {ctx.company.name}</small></div>
+                  <strong>วันนี้อยากแชร์อะไร?</strong>
                   <button onClick={() => setComposing(tab === "partner" || tab === "job" ? tab : "post")}>
                     <Plus size={19} />สร้างโพสต์
                   </button>

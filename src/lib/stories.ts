@@ -1,3 +1,4 @@
+import { streamVideo, uploadLifetime, uploadVideo } from "./story-video";
 import { z } from "zod";
 import { d1Blobs, d1Enabled, d1Sql } from "./d1/runtime";
 import { assert } from "./domain";
@@ -30,10 +31,16 @@ export async function stories(ctx: Context, req: Request, id?: string) {
       ORDER BY s.expires_at DESC LIMIT 100`, [user, company, Date.now()]);
     return json(rows.map(s => ({ ...s, mine: !!s.mine, logo: !!s.logo, video: !!s.video })));
   }
+  const author = ctx.user.name && ctx.user.name !== ctx.user.email ? ctx.user.name : ctx.company.name;
+  if ((req.method === "PUT" && id) || (req.method === "POST" && (id || req.headers.get("content-type")?.startsWith("application/json")))) {
+    assert(!ctx.support && ctx.member.role !== "viewer", "ไม่มีสิทธิ์โพสต์", 403);
+    return uploadVideo(req, company, user, author, id);
+  }
   if (id) {
-    const [row] = await db.all<{ media_key: string; company_id: string; author_id: string }>(
-      "SELECT media_key,company_id,author_id FROM feed_stories WHERE id=? AND expires_at>?", [z.uuid().parse(id), Date.now()]);
+    const [row] = await db.all<{ media_key: string; company_id: string; author_id: string; parts: string | null }>(
+      "SELECT media_key,company_id,author_id,parts FROM feed_stories WHERE id=? AND expires_at>?", [z.uuid().parse(id), Date.now()]);
     assert(row?.media_key.startsWith(`stories/${row.company_id}/${id}.`), missing, 404);
+    if (req.method === "GET" && row.parts) return streamVideo(row.media_key, JSON.parse(row.parts), req.headers.get("range"));
     if (req.method === "GET") return streamMedia(row.media_key, req.headers.get("range"), "private, no-store");
     assert(req.method === "DELETE", missing, 405);
     assert(!ctx.support && row.company_id === company && row.author_id === user, "ลบได้เฉพาะสตอรี่ของคุณ", 403);
@@ -55,7 +62,7 @@ export async function stories(ctx: Context, req: Request, id?: string) {
   const now = Date.now();
   try {
     await db.run("INSERT INTO feed_stories(id,company_id,author_id,author_name,media_key,created_at,expires_at) VALUES(?,?,?,?,?,?,?)",
-      [storyId, company, user, ctx.user.name && ctx.user.name !== ctx.user.email ? ctx.user.name : ctx.company.name, key, now, now + 86400000]);
+      [storyId, company, user, author, key, now, now + 86400000]);
   } catch (e) {
     await blobs.delete([key]);
     throw e;
@@ -66,8 +73,11 @@ export async function stories(ctx: Context, req: Request, id?: string) {
 export async function purgeStories() {
   if (!d1Enabled()) return;
   const db = await d1Sql();
-  const rows = await db.all<{ id: string; media_key: string }>("SELECT id,media_key FROM feed_stories WHERE expires_at<=? ORDER BY expires_at LIMIT 80", [Date.now()]);
+  const now = Date.now();
+  const rows = await db.all<{ id: string; media_key: string; parts: string | null }>(
+    "SELECT id,media_key,parts FROM feed_stories WHERE expires_at<=? AND (expires_at>=0 OR created_at<=?) ORDER BY expires_at LIMIT 12",
+    [now, now - uploadLifetime]);
   if (!rows.length) return;
-  await (await d1Blobs()).delete(rows.map(r => r.media_key));
+  await (await d1Blobs()).delete(rows.flatMap(r => r.parts ? JSON.parse(r.parts).keys : [r.media_key]));
   await db.run(`DELETE FROM feed_stories WHERE id IN (${rows.map(() => "?").join(",")})`, rows.map(r => r.id));
 }
