@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { validateAdFile } from "../src/lib/ad-upload";
 import { openLocalD1 } from "../src/lib/d1/local";
 import { Tenant } from "../src/lib/d1/tenant";
-import { buyFeedAd, feedAdsLive, setFeedAdStatus } from "../src/lib/d1/billing-ads";
+import { buyFeedAd, feedAdsLive, myFeedAds, setFeedAdStatus } from "../src/lib/d1/billing-ads";
 
 function box(name: string, ...parts: Buffer[]) {
   const data = Buffer.concat([Buffer.alloc(8), ...parts]);
@@ -46,6 +46,11 @@ test("ads: media survives purchase and is served in the active feed without expo
   const [live] = await feedAdsLive(viewer);
   assert.deepEqual(live.media, { url: `/api/ads/${ad.id}/media`, video: true });
   assert.ok(!("media_key" in live));
+  assert.deepEqual(await feedAdsLive(owner), []);
+  const [mine] = await myFeedAds(owner);
+  assert.deepEqual(mine.media, live.media);
+  assert.ok(!("media_key" in mine));
   await setFeedAdStatus(owner, ad.id, "paused");
   assert.deepEqual(await feedAdsLive(viewer), []);
+  assert.deepEqual((await myFeedAds(owner))[0].media, live.media);
 });

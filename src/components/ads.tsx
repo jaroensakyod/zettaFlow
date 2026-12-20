@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { api, Empty, Loading, Modal } from "./shared";
 import { AdPicker, AdSize, prepareAttachment, type Attachment } from "./ad-media";
+import { MyMobileAds } from "./my-mobile-ads";
 import { AdCard } from "./ad-card";
 import { IndustryPicker, industryLabel } from "./industry-picker";
 import type { AdPackage, AdTone, FeedAd, MyAd } from "@/lib/ads";
@@ -79,6 +80,12 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
     } finally {
       setPreparing(false);
     }
+  }
+  const mineRef = useRef<HTMLDivElement>(null);
+  const [mineVisit, setMineVisit] = useState(0);
+  function showMine() {
+    setMineVisit(v => v + 1);
+    requestAnimationFrame(() => mineRef.current?.scrollIntoView({ block: "start" }));
   }
   const studioRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -169,10 +176,11 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
         await api("/ads", { method: "POST", body: { ...content, post_id: draft.post_id || null, package: pkg } });
       }
       setMediaError("");
-      notify("ลงโฆษณาแล้ว บริษัทอื่นจะเห็นในเครือข่ายธุรกิจทันที");
+      notify("ลงโฆษณาแล้ว ระบบจะหมุนเวียนให้บริษัทอื่นเห็นในเครือข่ายธุรกิจ");
       setDraft((d) => ({ ...d, title: "", body: "" }));
-      if (phone) go(0);
+      if (phone) { setStep(0); setPeek(false); }
       await load();
+      if (phone) showMine();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -184,7 +192,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
     try {
       await api("/ads/" + a.id, { method: "PATCH", body: { status: a.status === "active" ? "paused" : "active" } });
       notify(a.status === "active" ? "หยุดแสดงโฆษณาชั่วคราวแล้ว" : "แสดงโฆษณาต่อแล้ว");
-      load();
+      await load();
     } catch (err) {
       notify((err as Error).message);
     }
@@ -235,6 +243,11 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
               <Plus size={16} /> เติมเหรียญ
             </button>
           </section>
+          {studio.ads.length > 0 && (
+            <button type="button" className="ad-mine-jump" onClick={showMine}>
+              <Megaphone size={17}/> โฆษณาของฉัน ({studio.ads.length}) <ArrowRight size={16}/>
+            </button>
+          )}
           <nav className="ad-steps" aria-label="ขั้นตอนสร้างโฆษณา">
             {steps.map((name, i) => (
               <button key={name} aria-current={step === i ? "step" : undefined} disabled={i >= step || busy} onClick={() => go(i)}>
@@ -491,6 +504,11 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
         </Modal>
       )}
 
+      {phone ? (
+        <div ref={mineRef} className="ad-library">
+          <MyMobileAds key={mineVisit} ads={studio.ads} ctx={ctx} onToggle={toggle} onCompose={() => studioRef.current?.scrollIntoView({ block: "start" })}/>
+        </div>
+      ) : (
       <section className="card ads-mine">
         <h3>โฆษณาของฉัน</h3>
         {!studio.ads.length ? (
@@ -534,6 +552,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
           </ul>
         )}
       </section>
+      )}
     </div>
   );
 }

@@ -559,7 +559,7 @@ export function Feed({
                 onChange={(patch) => update(p.id, patch)}
                 onDelete={() => setPosts((list) => list?.filter((x) => x.id !== p.id) || null)}
               />
-              {ads.length > 0 && (i + 1) % AD_EVERY === 0 && (() => {
+              {ads.length > 0 && ((i + 1) % AD_EVERY === 0 || (phone && shown.length < AD_EVERY && i === shown.length - 1)) && (() => {
                 const a = ads[Math.floor(i / AD_EVERY) % ads.length];
                 return <AdCard ad={a} onClick={adClick(a)} />;
               })()}

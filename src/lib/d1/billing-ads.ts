@@ -72,7 +72,12 @@ export async function feedAdTrack(t: Tenant, adId: string, kind: string): Promis
   await t.atomic([t.upsertGlobalStmt("feed_ad_events", { ad_id: adId, viewer_company: c, kind, day: now.slice(0, 10) }, ["ad_id", "viewer_company", "kind", "day"], [])]);
 }
 
-export type LiveAd = { media?: import("../ad-media").AdMedia; id: string; company_id: string; company: string; industry: string; has_logo: boolean; title: string; body: string; cta_label: string; cta_url: string; tone: string; post_id: string | null };
+type WithMedia = { media?: import("../ad-media").AdMedia };
+function adMedia(a: FeedAd): WithMedia {
+  return a.media_key ? { media: { url: `/api/ads/${a.id}/media`, video: /\.(mp4|mov)$/.test(a.media_key) } } : {};
+}
+
+export type LiveAd = WithMedia & { id: string; company_id: string; company: string; industry: string; has_logo: boolean; title: string; body: string; cta_label: string; cta_url: string; tone: string; post_id: string | null };
 type Company = { id: string; name: string; profile: Row | null };
 const industryOf = (c: Company) => txt(c.profile, "industry") ?? "";
 /** feed_ads_live(): up to 4 running ads of other companies, ads aimed at the viewer's industry first, otherwise random. */
@@ -91,7 +96,7 @@ export async function feedAdsLive(t: Tenant): Promise<LiveAd[]> {
     .slice(0, 4);
   return picked.map(({ a, co }) => ({
     id: a.id,
-    ...(a.media_key ? { media: { url: `/api/ads/${a.id}/media`, video: /\.(mp4|mov)$/.test(a.media_key) } } : {}),
+    ...adMedia(a),
     company_id: a.company_id,
     company: co!.name,
     industry: industryOf(co!),
@@ -105,15 +110,16 @@ export async function feedAdsLive(t: Tenant): Promise<LiveAd[]> {
   }));
 }
 
-export type MyFeedAd = FeedAd & { views: number; clicks: number; package: string | null };
+export type MyFeedAd = FeedAd & WithMedia & { views: number; clicks: number; package: string | null };
 /** my_feed_ads(): the company's ads (not removed), newest first, with views, clicks and the package name. */
 export async function myFeedAds(t: Tenant): Promise<MyFeedAd[]> {
   const ads = await t.selectInternal<FeedAd>("feed_ads", { where: { status: { op: "!=", value: "removed" } }, order: [["created_at", "desc"]] });
   if (!ads.length) return [];
   const events = await t.selectGlobal<{ ad_id: string; kind: string }>("feed_ad_events", { where: { ad_id: ads.map((a) => a.id) } });
   const packages = await t.selectGlobal<{ id: string; name: string }>("ad_packages");
-  return ads.map((a) => ({
+  return ads.map(({ media_key, ...a }) => ({
     ...a,
+    ...adMedia({ ...a, media_key }),
     views: events.filter((e) => e.ad_id === a.id && e.kind === "view").length,
     clicks: events.filter((e) => e.ad_id === a.id && e.kind === "click").length,
     package: packages.find((p) => p.id === a.package_id)?.name ?? null,
