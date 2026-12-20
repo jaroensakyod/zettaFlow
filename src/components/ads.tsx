@@ -18,8 +18,8 @@ import {
   Play,
   Plus,
 } from "lucide-react";
-import { api, Empty, Loading } from "./shared";
-import { AdPicker, prepareAttachment, type Attachment } from "./ad-media";
+import { api, Empty, Loading, Modal } from "./shared";
+import { AdPicker, AdSize, prepareAttachment, type Attachment } from "./ad-media";
 import { AdCard } from "./ad-card";
 import { IndustryPicker, industryLabel } from "./industry-picker";
 import type { AdPackage, AdTone, FeedAd, MyAd } from "@/lib/ads";
@@ -50,6 +50,8 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
     [pkg, setPkg] = useState("d7"),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const submitting = useRef(false);
   const [phone, setPhone] = useState(false);
   const [step, setStep] = useState(0);
   const [withLink, setWithLink] = useState(false);
@@ -82,6 +84,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 640px)");
     const sync = () => {
+      setConfirming(false);
       setPhone(media.matches);
       setStep(0);
       setPeek(false);
@@ -121,7 +124,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
     industry: String(ctx.company.profile.industry || ""),
   };
 
-  async function buy(e: React.FormEvent) {
+  function buy(e: React.FormEvent) {
     e.preventDefault();
     if (busy || preparing) return;
     if (phone && step === 0) {
@@ -139,7 +142,18 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
       return;
     }
     if (!owner || !enough) return;
-    if (!confirm(`ซื้อโฆษณา ${chosen.name} ใช้ ${chosen.coins} เหรียญ?`)) return;
+    if (phone) {
+      setError("");
+      setConfirming(true);
+    } else if (confirm(`ซื้อโฆษณา ${chosen.name} ใช้ ${chosen.coins} เหรียญ?`)) {
+      void submitAd();
+    }
+  }
+
+  async function submitAd() {
+    if (submitting.current || preparing || !owner || !chosen || !enough || !draft.title.trim()) return;
+    submitting.current = true;
+    setConfirming(false);
     setBusy(true);
     setError("");
     try {
@@ -162,6 +176,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
     } catch (err) {
       setError((err as Error).message);
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -384,6 +399,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
                 <Eye size={19} /> ตรวจสอบก่อนลงโฆษณา
               </h3>
               {sample}
+              {media && <AdSize media={media} />}
               <dl className="ad-summary">
                 {content.cta_label && (
                   <div>
@@ -440,8 +456,8 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
                 <Coins size={15} /> {phone ? "เติมเหรียญ" : `เหรียญไม่พอ เติมเหรียญ (${chosen?.coins} เหรียญ)`}
               </button>
             ) : (
-              <button className="primary full" disabled={busy || preparing || !draft.title.trim()}>
-                {busy && media ? "กำลังอัปโหลด…" : <><Plus size={15} /> {phone ? "ลงโฆษณา" : `ลงโฆษณา ${chosen?.name}`} · {chosen?.coins} เหรียญ</>}
+              <button type="submit" className="primary full" disabled={busy || preparing || !draft.title.trim()} aria-live="polite">
+                {busy ? (media ? "กำลังอัปโหลด…" : "กำลังลงโฆษณา…") : <><Plus size={15} /> {phone ? "ลงโฆษณา" : `ลงโฆษณา ${chosen?.name}`} · {chosen?.coins} เหรียญ</>}
               </button>
             )}
           </div>
@@ -459,6 +475,21 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
           </aside>
         )}
       </div>
+
+      {phone && confirming && chosen && (
+        <Modal title="ยืนยันการลงโฆษณา" className="ad-purchase" onClose={() => setConfirming(false)}>
+          <strong>{draft.title}</strong>
+          <p>แสดงโฆษณา {chosen.name} ในเครือข่ายธุรกิจ</p>
+          <div className="ad-charge">
+            <Coins size={20} /> ใช้ {chosen.coins} เหรียญ
+            <small>หลังยืนยันจะเหลือ {(studio.balance - chosen.coins).toLocaleString("th-TH")} เหรียญ</small>
+          </div>
+          <button type="button" className="primary full" disabled={busy} onClick={submitAd}>
+            ยืนยันและใช้ {chosen.coins} เหรียญ
+          </button>
+          <button type="button" className="ad-cancel" onClick={() => setConfirming(false)}>ยกเลิก</button>
+        </Modal>
+      )}
 
       <section className="card ads-mine">
         <h3>โฆษณาของฉัน</h3>

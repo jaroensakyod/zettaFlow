@@ -4,10 +4,10 @@ import { ImagePlus, RefreshCw, Trash2, Video } from "lucide-react";
 import { useRef } from "react";
 import { adDurationError, maxAdBytes, maxAdSeconds, type AdMedia } from "@/lib/ad-media";
 
-export type Attachment = AdMedia & { file: File; duration?: number };
+export type Attachment = AdMedia & { file: File; width: number; height: number; duration?: number };
 
-function readDuration(url: string) {
-  return new Promise<number>((resolve, reject) => {
+function readVideo(url: string) {
+  return new Promise<{duration: number; width: number; height: number}>((resolve, reject) => {
     const player = document.createElement("video");
     const fail = () => reject(Error("เล่นวิดีโอนี้ไม่ได้ ลองใช้ไฟล์ MP4 หรือ MOV อื่น"));
     const timeout = window.setTimeout(fail, 12000);
@@ -17,7 +17,7 @@ function readDuration(url: string) {
       clearTimeout(timeout);
       if (!player.videoWidth || !Number.isFinite(player.duration) || player.duration <= 0) return fail();
       if (player.duration > maxAdSeconds) return reject(Error(adDurationError));
-      resolve(player.duration);
+      resolve({ duration: player.duration, width: player.videoWidth, height: player.videoHeight });
     };
     player.onerror = () => { clearTimeout(timeout); fail(); };
     player.src = url;
@@ -29,7 +29,7 @@ export async function prepareAttachment(file: File): Promise<Attachment> {
   if (["video/mp4", "video/quicktime"].includes(file.type)) {
     const url = URL.createObjectURL(file);
     try {
-      return { file, url, video: true, duration: await readDuration(url) };
+      return { file, url, video: true, ...await readVideo(url) };
     } catch (error) {
       URL.revokeObjectURL(url);
       throw error;
@@ -49,13 +49,20 @@ export async function prepareAttachment(file: File): Promise<Attachment> {
   image.close();
   const jpg = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", 0.88));
   if (!jpg || jpg.size > 4000000) throw Error("กรุณาเลือกรูปที่เล็กลง");
-  return { file: new File([jpg], "ad.jpg", { type: jpg.type }), url: URL.createObjectURL(jpg), video: false };
+  return { file: new File([jpg], "ad.jpg", { type: jpg.type }), url: URL.createObjectURL(jpg), video: false, width: canvas.width, height: canvas.height };
 }
 
 export function AdVisual({ media, title }: { media: AdMedia; title: string }) {
   return media.video
     ? <video className="ad-visual" aria-label={title} src={media.url + "#t=0.001"} playsInline controls preload="metadata" />
     : <img className="ad-visual" src={media.url} alt={title} loading="lazy" />;
+}
+
+export function AdSize({ media }: { media: Attachment }) {
+  const size = media.file.size >= 1_000_000
+    ? (media.file.size / 1_000_000).toFixed(2) + " MB"
+    : Math.ceil(media.file.size / 1000) + " KB";
+  return <small className="ad-file-size">{media.width} × {media.height} พิกเซล · {size}</small>;
 }
 
 export function AdPicker({ media, pending, error, onSelect }: {
@@ -73,6 +80,7 @@ export function AdPicker({ media, pending, error, onSelect }: {
         }} />
       {media ? <>
         <AdVisual media={media} title="ตัวอย่างไฟล์โฆษณา" />
+        <AdSize media={media} />
         <div className="ad-file-actions">
           <strong>{media.duration ? `วิดีโอ ${+media.duration.toFixed(2)} วิ` : "รูปภาพ"}</strong>
           <button type="button" disabled={pending} onClick={() => input.current?.click()}><RefreshCw size={15}/>เปลี่ยนไฟล์</button>
@@ -82,6 +90,12 @@ export function AdPicker({ media, pending, error, onSelect }: {
         <span><ImagePlus size={23}/><Video size={14}/></span>
         <div><strong>เพิ่มรูปภาพหรือวิดีโอ</strong><small>วิดีโอไม่เกิน 5 วินาที · 1 ไฟล์ สูงสุด 20 MB</small></div>
       </button>}
+      <div className="ad-sizing">
+        <strong>ขนาดแนะนำสำหรับรูปและวิดีโอ</strong>
+        <span>แนวตั้ง 4:5 · 1080 × 1350 พิกเซล</span>
+        <span>จัตุรัส 1:1 · 1080 × 1080 พิกเซล</span>
+        <small>ขนาดอื่นก็แสดงครบ ไม่ตัดภาพ แต่อาจมีขอบว่าง</small>
+      </div>
       {pending && <small role="status">กำลังเตรียมตัวอย่าง…</small>}
       {error && <div role="alert" className="form-error">{error}{media && " (ยังใช้ไฟล์เดิมอยู่)"}</div>}
     </div>

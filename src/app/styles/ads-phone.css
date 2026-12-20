@@ -136,3 +136,17 @@
   .ad-file-actions strong { margin-right: auto; }
   .ad-file-actions button:last-child { color: #b52d52; background: #fff1f4; }
 }
+
+@media (max-width: 640px) {
+  .ad-sizing { display: grid; gap: 3px; font-size: 13px; color: var(--th-ink-2,#524b70); padding: 7px 2px 0; }
+  .ad-sizing strong { font-size: 14px; }
+  .ad-sizing small, .ad-file-size { font-size: 12px; color: var(--th-muted,#6d6780); line-height: 1.6; }
+  .ad-file-size { display: block; text-align: center; }
+  .ad-purchase.modal { width: min(92vw,390px); padding: 20px; border-radius: 22px; overflow-wrap: anywhere; }
+  .ad-purchase p { margin: 5px 0 15px; font-size: 14px; }
+  .ad-charge { padding: 14px; border-radius: 14px; margin-bottom: 16px; font-weight: 700; background: #f3efff; color: #5623bf; }
+  .ad-charge svg { vertical-align: middle; margin-right: 4px; }
+  .ad-charge small { display: block; font-size: 13px; margin-top: 4px; font-weight: 500; }
+  .ad-purchase :is(.primary,.ad-cancel) { min-height: 48px; width: 100%; font-size: 16px; border-radius: 14px; }
+  .ad-purchase .ad-cancel { margin-top: 6px; background: transparent; color: inherit; }
+}
