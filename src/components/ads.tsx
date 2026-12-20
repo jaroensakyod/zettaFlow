@@ -1,11 +1,26 @@
 "use client";
 // ลงโฆษณา: write a sponsored card, see it live as other companies will, pick how long, pay with coins,
 // then follow views and clicks of every ad the company bought.
-import { useCallback, useEffect, useState } from "react";
-import { Coins, Eye, Megaphone, MousePointerClick, Pause, Play, Plus } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Link2,
+  PencilLine,
+  UsersRound,
+  CalendarDays,
+  Coins,
+  Eye,
+  Megaphone,
+  MousePointerClick,
+  Pause,
+  Play,
+  Plus,
+} from "lucide-react";
 import { api, Empty, Loading } from "./shared";
 import { AdCard } from "./ad-card";
-import { IndustryPicker } from "./industry-picker";
+import { IndustryPicker, industryLabel } from "./industry-picker";
 import type { AdPackage, AdTone, FeedAd, MyAd } from "@/lib/ads";
 import type { Context } from "@/lib/types";
 
@@ -16,25 +31,65 @@ const tones: [AdTone, string][] = [
   ["blue", "ฟ้า"],
   ["green", "เขียว"],
 ];
-const day = (iso: string) => new Date(iso).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: "Asia/Bangkok" });
+const steps = ["สร้างโฆษณา", "ตั้งค่า", "ตรวจสอบ"];
+const day = (iso: string) =>
+  new Date(iso).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit", timeZone: "Asia/Bangkok" });
 
 export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: string) => void; navigate: (v: string) => void }) {
   const [studio, setStudio] = useState<Studio | null>(null),
-    [draft, setDraft] = useState({ title: "", body: "", cta_label: "ดูรายละเอียด", cta_url: "", tone: "violet" as AdTone, target_industry: "", post_id: "" }),
+    [draft, setDraft] = useState({
+      title: "",
+      body: "",
+      cta_label: "ดูรายละเอียด",
+      cta_url: "",
+      tone: "violet" as AdTone,
+      target_industry: "",
+      post_id: "",
+    }),
     [pkg, setPkg] = useState("d7"),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [phone, setPhone] = useState(false);
+  const [step, setStep] = useState(0);
+  const [withLink, setWithLink] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const [peek, setPeek] = useState(false);
+  const studioRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 640px)");
+    const sync = () => {
+      setPhone(media.matches);
+      setStep(0);
+      setPeek(false);
+    };
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+  function go(next: number) {
+    setStep(next);
+    setError("");
+    setPeek(false);
+    requestAnimationFrame(() => studioRef.current?.scrollIntoView({ block: "start" }));
+  }
   const owner = ctx.member.role === "owner";
-  const load = useCallback(() => api("/ads").then(setStudio).catch((e) => setError((e as Error).message)), []);
+  const load = useCallback(
+    () =>
+      api("/ads")
+        .then(setStudio)
+        .catch((e) => setError((e as Error).message)),
+    [],
+  );
   useEffect(() => {
     load();
   }, [load]);
   const set = <K extends keyof typeof draft>(k: K, v: (typeof draft)[K]) => setDraft((d) => ({ ...d, [k]: v }));
   const chosen = studio?.packages.find((p) => p.id === pkg);
   const enough = !!chosen && (studio?.balance ?? 0) >= chosen.coins;
+  const content = phone && !withLink ? { ...draft, cta_label: "", cta_url: "" } : draft;
   const preview: FeedAd = {
     id: "preview",
-    ...draft,
+    ...content,
     company: ctx.company.name,
     company_id: ctx.company.id,
     has_logo: !!ctx.company.profile.logo,
@@ -43,14 +98,30 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
 
   async function buy(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
+    if (phone && step === 0) {
+      if (!draft.title.trim()) return setError("กรุณาใส่หัวข้อโฆษณา");
+      if (withLink && !draft.cta_label.trim()) return setError("กรุณาใส่ข้อความปุ่ม หรือปิดการเพิ่มปุ่ม");
+      if (withLink && !/^(https:\/\/[^/\s]+|\/(?!\/))/.test(draft.cta_url.trim())) {
+        return setError("กรุณาใส่ลิงก์ https:// หรือปิดการเพิ่มปุ่ม");
+      }
+      go(1);
+      return;
+    }
     if (!chosen) return;
+    if (phone && step === 1) {
+      go(2);
+      return;
+    }
+    if (!owner || !enough) return;
     if (!confirm(`ซื้อโฆษณา ${chosen.name} ใช้ ${chosen.coins} เหรียญ?`)) return;
     setBusy(true);
     setError("");
     try {
-      await api("/ads", { method: "POST", body: { ...draft, post_id: draft.post_id || null, package: pkg } });
+      await api("/ads", { method: "POST", body: { ...content, post_id: draft.post_id || null, package: pkg } });
       notify("ลงโฆษณาแล้ว บริษัทอื่นจะเห็นในเครือข่ายธุรกิจทันที");
       setDraft((d) => ({ ...d, title: "", body: "" }));
+      if (phone) go(0);
       await load();
     } catch (err) {
       setError((err as Error).message);
@@ -69,108 +140,287 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
   }
 
   if (!studio) return error ? <p className="form-error">{error}</p> : <Loading />;
-  return (
-    <div className="ads">
-      <section className="card ads-intro">
-        <Megaphone size={22} />
-        <div>
-          <h2>ลงโฆษณาในเครือข่ายธุรกิจ</h2>
-          <p>
-            การ์ด “ผู้สนับสนุน” จะแสดงในหน้าเครือข่ายธุรกิจของบริษัทอื่น ทั้งในฟีดและแถบด้านขวา บริษัทประเภทธุรกิจที่คุณเลือกจะเห็นก่อน
-          </p>
-        </div>
-        <span className="ads-balance">
-          <Coins size={16} /> {studio.balance.toLocaleString("th-TH")} เหรียญ
-          <button className="text-button" onClick={() => navigate("store")}>
-            เติม
+  const linkFields = (
+    <div className="form-grid">
+      <label>
+        ข้อความปุ่ม
+        <input value={draft.cta_label} onChange={(e) => set("cta_label", e.target.value)} maxLength={40} placeholder="ทักเลย / ดูผลงาน" />
+      </label>
+      <label>
+        ลิงก์ของปุ่ม (https://)
+        <input
+          value={draft.cta_url}
+          onChange={(e) => { set("cta_url", e.target.value); if (!phone) setWithLink(!!e.target.value.trim()); }}
+          maxLength={300}
+          placeholder="https://line.me/… หรือเว็บไซต์"
+        />
+      </label>
+    </div>
+  );
+  const sample = phone && (
+    <section className="ad-sample" aria-label="ตัวอย่างโฆษณา">
+      <div className="ad-placements">
+        {["ฟีดเครือข่ายธุรกิจ", "แถบด้านขวา"].map((name, i) => (
+          <button key={name} type="button" aria-pressed={compact === !!i} onClick={() => setCompact(!!i)}>
+            {name}
           </button>
-        </span>
-      </section>
+        ))}
+      </div>
+      <AdCard ad={preview} preview compact={compact} />
+    </section>
+  );
+  return (
+    <div className="ads" ref={studioRef}>
+      {phone ? (
+        <>
+          <section className="ad-wallet">
+            <div>
+              <small>
+                <Coins size={16} /> เหรียญคงเหลือ
+              </small>
+              <strong>{studio.balance.toLocaleString("th-TH")}</strong>
+            </div>
+            <button onClick={() => navigate("store")}>
+              <Plus size={16} /> เติมเหรียญ
+            </button>
+          </section>
+          <nav className="ad-steps" aria-label="ขั้นตอนสร้างโฆษณา">
+            {steps.map((name, i) => (
+              <button key={name} aria-current={step === i ? "step" : undefined} disabled={i >= step || busy} onClick={() => go(i)}>
+                <span>{i < step ? <Check size={15} /> : i + 1}</span>
+                {name}
+              </button>
+            ))}
+          </nav>
+        </>
+      ) : (
+        <section className="card ads-intro">
+          <Megaphone size={22} />
+          <div>
+            <h2>ลงโฆษณาในเครือข่ายธุรกิจ</h2>
+            <p>
+              การ์ด “ผู้สนับสนุน” จะแสดงในหน้าเครือข่ายธุรกิจของบริษัทอื่น ทั้งในฟีดและแถบด้านขวา บริษัทประเภทธุรกิจที่คุณเลือกจะเห็นก่อน
+            </p>
+          </div>
+          <span className="ads-balance">
+            <Coins size={16} /> {studio.balance.toLocaleString("th-TH")} เหรียญ
+            <button className="text-button" onClick={() => navigate("store")}>
+              เติม
+            </button>
+          </span>
+        </section>
+      )}
 
       <div className="ads-grid">
         <form className="card ads-form" onSubmit={buy}>
-          <h3>1. ข้อความโฆษณา</h3>
-          <label>
-            หัวข้อ
-            <input value={draft.title} onChange={(e) => set("title", e.target.value)} maxLength={120} required placeholder="เช่น รับออกแบบบูธงานแฟร์ ครบจบในที่เดียว" />
-          </label>
-          <label>
-            รายละเอียด
-            <textarea value={draft.body} onChange={(e) => set("body", e.target.value)} maxLength={500} rows={3} placeholder="จุดเด่น ราคา หรือโปรโมชันสั้น ๆ" />
-          </label>
-          <div className="form-grid">
-            <label>
-              ข้อความปุ่ม
-              <input value={draft.cta_label} onChange={(e) => set("cta_label", e.target.value)} maxLength={40} placeholder="ทักเลย / ดูผลงาน" />
-            </label>
-            <label>
-              ลิงก์ของปุ่ม (https://)
-              <input value={draft.cta_url} onChange={(e) => set("cta_url", e.target.value)} maxLength={300} placeholder="https://line.me/… หรือเว็บไซต์" />
-            </label>
-          </div>
-          <div className="ads-tones" role="radiogroup" aria-label="สีการ์ด">
-            {tones.map(([t, l]) => (
-              <label key={t} className={"ads-tone " + t + (draft.tone === t ? " on" : "")}>
-                <input type="radio" name="tone" checked={draft.tone === t} onChange={() => set("tone", t)} /> {l}
+          {(!phone || step === 0) && (
+            <>
+              {phone ? (
+                <div className="ad-section">
+                  <h3>
+                    <PencilLine size={19} /> ข้อความโฆษณา
+                  </h3>
+                  <button type="button" aria-expanded={peek} onClick={() => setPeek(!peek)}>
+                    <Eye size={16} />
+                    {peek ? "ซ่อน" : "ดูตัวอย่าง"}
+                  </button>
+                </div>
+              ) : (
+                <h3>1. ข้อความโฆษณา</h3>
+              )}
+              {peek && sample}
+              <label>
+                {phone ? (
+                  <span>
+                    หัวข้อโฆษณา *<small>{draft.title.length}/120</small>
+                  </span>
+                ) : (
+                  "หัวข้อ"
+                )}
+                <input
+                  value={draft.title}
+                  onChange={(e) => set("title", e.target.value)}
+                  maxLength={120}
+                  required
+                  placeholder={phone ? "เช่น รับออกแบบบูธงานแฟร์" : "เช่น รับออกแบบบูธงานแฟร์ ครบจบในที่เดียว"}
+                />
               </label>
-            ))}
-          </div>
-          {studio.posts.length > 0 && (
-            <label>
-              เชื่อมกับโพสต์ของบริษัท (ไม่บังคับ)
-              <select value={draft.post_id} onChange={(e) => set("post_id", e.target.value)}>
-                <option value="">— ไม่เชื่อม —</option>
-                {studio.posts.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
-                  </option>
+              <label>
+                {phone ? (
+                  <span>
+                    รายละเอียด<small>{draft.body.length}/500</small>
+                  </span>
+                ) : (
+                  "รายละเอียด"
+                )}
+                <textarea
+                  value={draft.body}
+                  onChange={(e) => set("body", e.target.value)}
+                  maxLength={500}
+                  rows={3}
+                  placeholder="จุดเด่น ราคา หรือโปรโมชันสั้น ๆ"
+                />
+              </label>
+              {!phone && linkFields}
+              {phone && <strong className="ad-tone-label">สีการ์ดโฆษณา</strong>}
+              <div className="ads-tones" role="radiogroup" aria-label="สีการ์ด">
+                {tones.map(([t, l]) => (
+                  <label key={t} className={"ads-tone " + t + (draft.tone === t ? " on" : "")}>
+                    <input type="radio" name="tone" checked={draft.tone === t} onChange={() => set("tone", t)} />
+                    {phone && draft.tone === t && <Check size={15} />} {l}
+                  </label>
                 ))}
-              </select>
-            </label>
+              </div>
+              {phone && (
+                <button
+                  type="button"
+                  className="ad-link-toggle"
+                  role="switch"
+                  aria-checked={withLink}
+                  onClick={() => {
+                    setWithLink(!withLink);
+                    setError("");
+                  }}
+                >
+                  <Link2 size={18} /> เพิ่มปุ่มพร้อมลิงก์ <span />
+                </button>
+              )}
+              {phone && withLink && linkFields}
+              {studio.posts.length > 0 && (
+                <label>
+                  เชื่อมกับโพสต์ของบริษัท (ไม่บังคับ)
+                  <select value={draft.post_id} onChange={(e) => set("post_id", e.target.value)}>
+                    <option value="">— ไม่เชื่อม —</option>
+                    {studio.posts.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </>
           )}
+          {(!phone || step === 1) && (
+            <>
+              {phone ? (
+                <h3>
+                  <UsersRound size={20} /> กลุ่มเป้าหมาย
+                </h3>
+              ) : (
+                <h3>2. กลุ่มเป้าหมาย</h3>
+              )}
+              <div className="ip-field-wrap">
+                <span className="ip-field-label">ให้บริษัทประเภทนี้เห็นก่อน (ไม่บังคับ)</span>
+                <IndustryPicker
+                  field
+                  placeholder="ทุกประเภทธุรกิจ"
+                  value={draft.target_industry}
+                  onChange={(v) => set("target_industry", v)}
+                />
+              </div>
 
-          <h3>2. กลุ่มเป้าหมาย</h3>
-          <div className="ip-field-wrap">
-            <span className="ip-field-label">ให้บริษัทประเภทนี้เห็นก่อน (ไม่บังคับ)</span>
-            <IndustryPicker field placeholder="ทุกประเภทธุรกิจ" value={draft.target_industry} onChange={(v) => set("target_industry", v)} />
-          </div>
-
-          <h3>3. ระยะเวลา</h3>
-          <div className="ads-packages" role="radiogroup" aria-label="แพ็กเกจโฆษณา">
-            {studio.packages.map((p) => (
-              <label key={p.id} className={"ads-package" + (pkg === p.id ? " on" : "")}>
-                <input type="radio" name="package" checked={pkg === p.id} onChange={() => setPkg(p.id)} />
-                <b>{p.name}</b>
-                <span>
-                  <Coins size={14} /> {p.coins} เหรียญ
-                </span>
-                <small>≈ {Math.round(p.coins / p.days)} เหรียญ/วัน</small>
-              </label>
-            ))}
-          </div>
-          {error && <p className="form-error">{error}</p>}
-          {!owner ? (
-            <p className="note">เฉพาะเจ้าของบริษัทซื้อโฆษณาได้</p>
-          ) : !enough ? (
-            <button type="button" className="primary full" onClick={() => navigate("store")}>
-              <Coins size={15} /> เหรียญไม่พอ เติมเหรียญ ({chosen?.coins} เหรียญ)
-            </button>
-          ) : (
-            <button className="primary full" disabled={busy || !draft.title.trim()}>
-              <Plus size={15} /> ลงโฆษณา {chosen?.name} · {chosen?.coins} เหรียญ
-            </button>
+              {phone ? (
+                <h3>
+                  <CalendarDays size={19} /> ระยะเวลาโฆษณา
+                </h3>
+              ) : (
+                <h3>3. ระยะเวลา</h3>
+              )}
+              <div className="ads-packages" role="radiogroup" aria-label="แพ็กเกจโฆษณา">
+                {studio.packages.map((p) => (
+                  <label key={p.id} className={"ads-package" + (pkg === p.id ? " on" : "")}>
+                    <input type="radio" name="package" checked={pkg === p.id} onChange={() => setPkg(p.id)} />
+                    <b>{p.name}</b>
+                    <span>
+                      <Coins size={14} /> {p.coins} เหรียญ
+                    </span>
+                    <small>≈ {Math.round(p.coins / p.days)} เหรียญ/วัน</small>
+                  </label>
+                ))}
+              </div>
+            </>
           )}
+          {phone && step === 2 && (
+            <>
+              <h3>
+                <Eye size={19} /> ตรวจสอบก่อนลงโฆษณา
+              </h3>
+              {sample}
+              <dl className="ad-summary">
+                {content.cta_label && (
+                  <div>
+                    <dt>ลิงก์ปุ่ม</dt>
+                    <dd>{content.cta_url}</dd>
+                  </div>
+                )}
+                {draft.post_id && (
+                  <div>
+                    <dt>โพสต์ที่เชื่อม</dt>
+                    <dd>{studio.posts.find((p) => p.id === draft.post_id)?.title}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>เห็นโฆษณาก่อน</dt>
+                  <dd>{industryLabel(draft.target_industry)}</dd>
+                </div>
+                <div>
+                  <dt>ระยะเวลา</dt>
+                  <dd>{chosen?.name}</dd>
+                </div>
+                <div>
+                  <dt>ค่าโฆษณา</dt>
+                  <dd>{chosen?.coins.toLocaleString("th-TH")} เหรียญ</dd>
+                </div>
+                {chosen && (
+                  <div>
+                    <dt>{enough ? "คงเหลือหลังซื้อ" : "ขาดอีก"}</dt>
+                    <dd>{Math.abs(studio.balance - chosen.coins).toLocaleString("th-TH")} เหรียญ</dd>
+                  </div>
+                )}
+              </dl>
+            </>
+          )}
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="ad-controls">
+            {phone && step > 0 && (
+              <button type="button" className="ad-back" disabled={busy} onClick={() => go(step - 1)}>
+                <ArrowLeft size={17} /> ย้อนกลับ
+              </button>
+            )}
+            {phone && step < 2 ? (
+              <button key="next" type="submit" disabled={step === 1 && !chosen} className="primary">
+                {step === 0 ? "ถัดไป" : "ตรวจสอบโฆษณา"} <ArrowRight size={17} />
+              </button>
+            ) : !owner ? (
+              <p className="note">เฉพาะเจ้าของบริษัทซื้อโฆษณาได้</p>
+            ) : !enough ? (
+              <button type="button" className="primary full" onClick={() => navigate("store")}>
+                <Coins size={15} /> {phone ? "เติมเหรียญ" : `เหรียญไม่พอ เติมเหรียญ (${chosen?.coins} เหรียญ)`}
+              </button>
+            ) : (
+              <button className="primary full" disabled={busy || !draft.title.trim()}>
+                <Plus size={15} /> {phone ? "ลงโฆษณา" : `ลงโฆษณา ${chosen?.name}`} · {chosen?.coins} เหรียญ
+              </button>
+            )}
+          </div>
         </form>
 
-        <aside className="ads-preview">
-          <h3>ตัวอย่างที่บริษัทอื่นจะเห็น</h3>
-          <small>ในฟีด (แทรกทุก 5 โพสต์)</small>
-          <AdCard ad={preview} preview />
-          <small>แถบด้านขวา</small>
-          <div className="ads-preview-side">
-            <AdCard ad={preview} compact preview />
-          </div>
-        </aside>
+        {!phone && (
+          <aside className="ads-preview">
+            <h3>ตัวอย่างที่บริษัทอื่นจะเห็น</h3>
+            <small>ในฟีด (แทรกทุก 5 โพสต์)</small>
+            <AdCard ad={preview} preview />
+            <small>แถบด้านขวา</small>
+            <div className="ads-preview-side">
+              <AdCard ad={preview} compact preview />
+            </div>
+          </aside>
+        )}
       </div>
 
       <section className="card ads-mine">
@@ -198,9 +448,15 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
                       <MousePointerClick size={14} /> {a.clicks}
                     </span>
                   </span>
-                  <em className={ended ? "muted" : a.status === "active" ? "done" : "wait"}>{ended ? "หมดเวลา" : a.status === "active" ? "กำลังแสดง" : "หยุดชั่วคราว"}</em>
+                  <em className={ended ? "muted" : a.status === "active" ? "done" : "wait"}>
+                    {ended ? "หมดเวลา" : a.status === "active" ? "กำลังแสดง" : "หยุดชั่วคราว"}
+                  </em>
                   {!ended && (
-                    <button className="icon-button" aria-label={a.status === "active" ? "หยุดชั่วคราว" : "แสดงต่อ"} onClick={() => toggle(a)}>
+                    <button
+                      className="icon-button"
+                      aria-label={a.status === "active" ? "หยุดชั่วคราว" : "แสดงต่อ"}
+                      onClick={() => toggle(a)}
+                    >
                       {a.status === "active" ? <Pause size={15} /> : <Play size={15} />}
                     </button>
                   )}

@@ -19,6 +19,7 @@ import "./styles/auth-future.css";
 import "./styles/themes.css";
 import "./styles/admin.css";
 import "./styles/feed-phone.css";
+import "./styles/ads-phone.css";
 export const metadata: Metadata = {
   title: "EliteFlow — Business Workspace",
   description: "ระบบจัดการธุรกิจ ลูกค้า บุคลากร โครงการ สต็อก และ ZettaFlow AI",
