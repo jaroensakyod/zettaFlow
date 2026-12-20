@@ -40,6 +40,7 @@ import type { Context, FeedAlert, FeedComment, FeedKind, FeedPost, FeedSuggestio
 import { api, Empty, Loading, Modal } from "./shared";
 import type { Promo } from "@/lib/engage";
 import type { FeedAd } from "@/lib/ads";
+import { SidebarAds } from "./sidebar-ads";
 import { AdCard } from "./ad-card";
 import { ColorIcon, type ColorIconName } from "./color-icons";
 import { OnlineDot, useCompanyOnline } from "./presence";
@@ -319,7 +320,7 @@ export function Feed({
       .catch(() => {});
     // Company ads (bought with coins) first, then the EliteFlow team's feed promotions.
     Promise.all([
-      api("/ads/live").catch(() => [] as FeedAd[]),
+      api("/ads/live?placement=feed").catch(() => [] as FeedAd[]),
       fetch("/api/public-content", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : { promos: [] }))
         .then((d: { promos?: Promo[] }) => (d.promos || []).filter((x) => x.placement === "feed" || x.placement === "both"))
@@ -327,13 +328,8 @@ export function Feed({
     ]).then(([bought, promos]: [FeedAd[], Promo[]]) => {
       setPromos(promos);
       setAds([...bought, ...promos.map((x) => ({ id: x.id, title: x.title, body: x.body, cta_label: x.cta_label, cta_url: x.cta_url, tone: x.tone }))]);
-      // One view per company ad per load (the database keeps one per company per day).
-      for (const a of bought) api(`/ads/${a.id}/track`, { method: "POST", body: { kind: "view" } }).catch(() => {});
     });
   }, []);
-  const adClick = (a: FeedAd) => () => {
-    if (a.company_id) api(`/ads/${a.id}/track`, { method: "POST", body: { kind: "click" } }).catch(() => {});
-  };
   // บริษัทที่ติดตาม: below the followed companies' posts, suggest posts from companies not followed yet
   // (same business type first) so the tab is never a dead end.
   useEffect(() => {
@@ -561,7 +557,7 @@ export function Feed({
               />
               {ads.length > 0 && ((i + 1) % AD_EVERY === 0 || (phone && shown.length < AD_EVERY && i === shown.length - 1)) && (() => {
                 const a = ads[Math.floor(i / AD_EVERY) % ads.length];
-                return <AdCard ad={a} onClick={adClick(a)} />;
+                return <AdCard ad={a} track />;
               })()}
               {/* While the network is small, a labelled sample post follows each real one. */}
               {samples[i] && <PostMock p={samples[i]} sample />}
@@ -650,7 +646,7 @@ export function Feed({
             ))}
           </>
         )}
-        {posts && !shown.length && ads[0] && <AdCard ad={ads[0]} onClick={adClick(ads[0])} />}
+        {posts && !shown.length && ads[0] && <AdCard ad={ads[0]} track />}
       </section>
 
       <aside className="li-right">
@@ -660,20 +656,17 @@ export function Feed({
             <X size={18} />
           </button>
         </div>
-        {ads.length > 0 ? (
-          <AdCard ad={ads[ads.length > 1 ? 1 : 0]} compact onClick={adClick(ads[ads.length > 1 ? 1 : 0])} />
-        ) : (
-          posts && ctx.demo && (
-            <div className="sample-wrap">
-              <span className="sample-badge">ตัวอย่างโฆษณา</span>
-              <AdCard ad={sampleAds[1]} compact preview />
-            </div>
-          )
+        <SidebarAds ctx={ctx} phone={phone} open={drawer === "right"} fallback={ads.find(a => !a.company_id)} />
+        {posts && ctx.demo && !ads.length && (
+          <div className="sample-wrap">
+            <span className="sample-badge">ตัวอย่างโฆษณา</span>
+            <AdCard ad={sampleAds[1]} compact preview />
+          </div>
         )}
         <button className="card li-advertise" onClick={() => navigate("ads")}>
           <Megaphone size={16} />
           <span>
-            <b>ลงโฆษณาในเครือข่ายธุรกิจ</b>
+            <b>{phone ? "เลือกพื้นที่ลงโฆษณา" : "ลงโฆษณาในเครือข่ายธุรกิจ"}</b>
             <small>ให้บริษัทอื่นเห็นสินค้าและบริการของคุณ เริ่ม 30 เหรียญ</small>
           </span>
           <ChevronRight size={16} />

@@ -188,3 +188,27 @@
 @media (max-width: 379px) {
   .ad-library .ad-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+.ad-home-link { display: none; }
+@media (max-width: 640px) {
+  .hd .ad-home-link { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px; min-height: 44px; border-radius: 14px; border: 1px solid #ddd2fc; background: linear-gradient(110deg,#f1ebff,#fcfbff); color: #5933bd; font-size: 14px; font-weight: 700; }
+  .hd .hd-top > .hd-hello:has(.phone-paid-ad) { display: block; height: auto; min-width: 0; background: transparent; }
+  .hd-top .hd-hello-ads.phone-paid-ad { position: relative; width: 100%; color: var(--th-ink,#211932); }
+  .phone-paid-ad .li-ad { grid-template-columns: minmax(0,1fr); overflow-wrap: anywhere; text-align: left; }
+  .phone-paid-ad .li-ad .ad-visual { max-height: 225px; }
+  .hd .phone-paid-ad .hd-hello-ad-x { color: #4d2aab; background: #efe8ff; }
+  .ad-slot-picker { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8px; }
+  .ad-slot-picker legend { padding: 0; font-size: 17px; font-weight: 700; }
+  .ad-slot-picker p { color: var(--th-muted,#6d6780); margin: 4px 0; font-size: 13px; }
+  .ad-slot-picker button { background: var(--th-surface,white); text-align: left; border: 1px solid var(--studio-line); border-radius: 15px; color: inherit; display: flex; align-items: center; gap: 10px; padding: 12px; font-size: 14px; font-weight: 700; }
+  .ad-slot-picker button[aria-pressed=true] { color: #5731be; background: #f5f2ff; border-color: #966af7; }
+  .ad-slot-picker button small { display: block; font-weight: 400; margin-top: 2px; font-size: 12px; }
+  .ad-slot-picker i { display: grid; place-items: center; margin-left: auto; border-radius: 7px; width: 21px; height: 21px; flex: none; border: 1px solid #cec6db; }
+  .ad-slot-picker [aria-pressed=true] i { color: white; background: var(--studio-purple); border-color: transparent; }
+  .ad-slot-picker [role=alert] { color: #ae2753; }
+  .ad-own-sidebar { background: #f3efff; border: 1px solid #d8c9fa; padding: 10px; border-radius: 18px; color: #5536ad; font-size: 14px; margin-bottom: 12px; }
+  .ad-own-sidebar > div { display: flex; justify-content: space-between; align-items: center; margin: 1px 3px 8px; }
+  .ad-own-sidebar button { padding: 6px 10px; min-height: 36px; border-radius: 12px; background: white; color: inherit; }
+  .ad-own-sidebar .li-ad { margin: 0 0 6px; overflow-wrap: anywhere; grid-template-columns: minmax(0,1fr); }
+  .ad-own-sidebar small { font-size: 12px; }
+}

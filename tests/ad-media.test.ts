@@ -54,3 +54,23 @@ test("ads: media survives purchase and is served in the active feed without expo
   assert.deepEqual(await feedAdsLive(viewer), []);
   assert.deepEqual((await myFeedAds(owner))[0].media, live.media);
 });
+
+test("placements are independent, preserve legacy ads and charge once for a multi-slot purchase", async () => {
+  const db = openLocalD1(":memory:");
+  const company = crypto.randomUUID(), other = crypto.randomUUID();
+  await db.run("INSERT INTO companies(id,name) VALUES (?, 'A'), (?, 'B')", [company, other]);
+  await db.run("INSERT INTO coin_wallets(company_id,balance) VALUES (?, 120)", [company]);
+  const tenant = (companyId: string) => new Tenant(db, { companyId, userId: crypto.randomUUID(), role: "owner", departments: [], email: "a@example.com" });
+  const owner = tenant(company), viewer = tenant(other);
+  await buyFeedAd(owner, "d3", { title: "old" });
+  await buyFeedAd(owner, "d3", { title: "overview only", placements: ["dashboard"] });
+  await buyFeedAd(owner, "d3", { title: "network", placements: ["feed", "sidebar"] });
+  await buyFeedAd(owner, "d3", { title: "right", placements: ["sidebar"] });
+  for (const slot of ["dashboard", "feed", "sidebar"] as const) {
+    const titles = (await feedAdsLive(viewer, slot)).map(a => a.title).sort();
+    assert.deepEqual(titles, slot === "dashboard" ? ["old", "overview only"] : slot === "feed" ? ["network", "old"] : ["network", "old", "right"]);
+    assert.deepEqual(await feedAdsLive(owner, slot), []);
+  }
+  assert.deepEqual((await myFeedAds(owner)).find(a => a.title === "network")?.placements, ["feed", "sidebar"]);
+  assert.equal((await db.all("SELECT balance FROM coin_wallets"))[0].balance, 0);
+});

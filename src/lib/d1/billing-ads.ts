@@ -1,11 +1,12 @@
 // Paid ads in the business feed for D1, after buy_feed_ad, set_feed_ad_status, feed_ad_track, feed_ads_live and
 // my_feed_ads (0035_feed_ads.sql). The viewer's company plays p_company; member_role(p_company) is viewer.role.
+import type { AdSlot } from "../ad-placements";
 import { randomUUID } from "node:crypto";
 import type { Cond, Tenant } from "./tenant";
 import { addDays, fail, iso, pgConstraint, toUuid, trimSp, txt, type Row } from "./billing-util";
 import { spend } from "./billing-shop";
 
-export type FeedAd = { media_key?: string | null; id: string; company_id: string; post_id: string | null; title: string; body: string; cta_label: string; cta_url: string; tone: string; target_industry: string; package_id: string; coins: number; status: string; starts_at: string; ends_at: string; created_by: string | null; created_at: string };
+export type FeedAd = { placements?: AdSlot[] | null; media_key?: string | null; id: string; company_id: string; post_id: string | null; title: string; body: string; cta_label: string; cta_url: string; tone: string; target_industry: string; package_id: string; coins: number; status: string; starts_at: string; ends_at: string; created_by: string | null; created_at: string };
 
 /** buy_feed_ad(): the owner pays coins for an ad shown to other companies for the package's days. */
 export async function buyFeedAd(t: Tenant, packageId: string, ad: Row): Promise<FeedAd> {
@@ -23,6 +24,7 @@ export async function buyFeedAd(t: Tenant, packageId: string, ad: Row): Promise<
     await t.atomic([
       t.insertStmt("feed_ads", {
         id,
+        placements: ad.placements ?? undefined,
         media_key: ad.media_key || undefined,
         post_id: post,
         title: trimSp(txt(ad, "title")),
@@ -81,13 +83,14 @@ export type LiveAd = WithMedia & { id: string; company_id: string; company: stri
 type Company = { id: string; name: string; profile: Row | null };
 const industryOf = (c: Company) => txt(c.profile, "industry") ?? "";
 /** feed_ads_live(): up to 4 running ads of other companies, ads aimed at the viewer's industry first, otherwise random. */
-export async function feedAdsLive(t: Tenant): Promise<LiveAd[]> {
+export async function feedAdsLive(t: Tenant, slot: AdSlot = "feed"): Promise<LiveAd[]> {
   const c = t.viewer.companyId,
     now = iso();
   const [me] = await t.selectGlobal<Company>("companies", { where: { id: c } });
   if (!me) return [];
   const industry = industryOf(me);
-  const ads = await t.selectGlobal<FeedAd>("feed_ads", { where: { status: "active", starts_at: { op: "<=", value: now }, ends_at: { op: ">", value: now }, company_id: { op: "!=", value: c } } });
+  const active = await t.selectGlobal<FeedAd>("feed_ads", { where: { status: "active", starts_at: { op: "<=", value: now }, ends_at: { op: ">", value: now }, company_id: { op: "!=", value: c } } });
+  const ads = active.filter(a => !a.placements || a.placements.includes(slot));
   const owners = ads.length ? await t.selectGlobal<Company>("companies", { where: { id: [...new Set(ads.map((a) => a.company_id))] } }) : [];
   const picked = ads
     .map((a) => ({ a, co: owners.find((o) => o.id === a.company_id), aimed: a.target_industry !== "" && a.target_industry === industry ? 1 : 0, r: Math.random() }))

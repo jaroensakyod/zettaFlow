@@ -1,4 +1,5 @@
 // ลงโฆษณา: companies buy sponsored cards in เครือข่ายธุรกิจ with coins (0035_feed_ads.sql).
+import { adSlots, type AdSlot } from "./ad-placements";
 import { d1Blobs, d1Enabled, d1Sql } from "./d1/runtime";
 import { validateAdFile } from "./ad-upload";
 import type { AdMedia } from "./ad-media";
@@ -20,6 +21,7 @@ export const adPackages: AdPackage[] = [
 /** A sponsored card as the feed shows it (company ads and the EliteFlow team's promotions share this shape). */
 export type FeedAd = {
   media?: AdMedia;
+  placements?: AdSlot[] | null;
   id: string;
   title: string;
   body: string;
@@ -45,6 +47,8 @@ export type MyAd = FeedAd & {
 };
 
 const adInput = z.object({
+  placements: z.array(z.enum(adSlots)).min(1, "เลือกพื้นที่โฆษณาอย่างน้อย 1 จุด").max(adSlots.length)
+    .refine(s => new Set(s).size === s.length, "เลือกพื้นที่ซ้ำ").optional(),
   title: z.string().trim().min(1, "ใส่หัวข้อโฆษณา").max(120),
   body: z.string().trim().max(500).default(""),
   cta_label: z.string().trim().max(40).default(""),
@@ -110,10 +114,13 @@ export async function setAdStatus(ctx: Context, id: string, input: unknown) {
   dbError(error);
 }
 
-export async function liveAds(ctx: Context): Promise<FeedAd[]> {
+export async function liveAds(ctx: Context, placement: string | null = null): Promise<FeedAd[]> {
   if (ctx.demo) return [];
   const sb = await supabaseServer();
-  const { data, error } = await sb.rpc("feed_ads_live", { p_company: ctx.company.id });
+  const slot = z.enum(adSlots).parse(placement ?? "feed");
+  const { data, error } = await sb.rpc("feed_ads_live", {
+    p_company: ctx.company.id, ...(d1Enabled() ? { p_slot: slot } : {}),
+  });
   dbError(error);
   return (data || []) as FeedAd[];
 }

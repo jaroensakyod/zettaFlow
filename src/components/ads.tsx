@@ -3,6 +3,7 @@
 // then follow views and clicks of every ad the company bought.
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  LayoutDashboard, Newspaper, PanelRight,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 import { api, Empty, Loading, Modal } from "./shared";
 import { AdPicker, AdSize, prepareAttachment, type Attachment } from "./ad-media";
+import { adSlots, slotNames, slotSummary, type AdSlot } from "@/lib/ad-placements";
 import { MyMobileAds } from "./my-mobile-ads";
 import { AdCard } from "./ad-card";
 import { IndustryPicker, industryLabel } from "./industry-picker";
@@ -56,7 +58,9 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
   const [phone, setPhone] = useState(false);
   const [step, setStep] = useState(0);
   const [withLink, setWithLink] = useState(false);
-  const [compact, setCompact] = useState(false);
+  const [placements, setPlacements] = useState<AdSlot[]>([...adSlots]);
+  const [sampleSlot, setSampleSlot] = useState<AdSlot>("dashboard");
+  const shownSlot = placements.includes(sampleSlot) ? sampleSlot : placements[0];
   const [peek, setPeek] = useState(false);
   const [media, setMedia] = useState<Attachment>();
   const [preparing, setPreparing] = useState(false);
@@ -145,6 +149,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
     }
     if (!chosen) return;
     if (phone && step === 1) {
+      if (!placements.length) return setError("เลือกพื้นที่อย่างน้อย 1 จุด");
       go(2);
       return;
     }
@@ -158,7 +163,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
   }
 
   async function submitAd() {
-    if (submitting.current || preparing || !owner || !chosen || !enough || !draft.title.trim()) return;
+    if (!placements.length || submitting.current || preparing || !owner || !chosen || !enough || !draft.title.trim()) return;
     submitting.current = true;
     setConfirming(false);
     setBusy(true);
@@ -167,16 +172,17 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
       if (media) {
         const form = new FormData();
         for (const [name, value] of Object.entries(content)) form.append(name, value);
+        placements.forEach(slot => form.append("placements", slot));
         form.append("package", pkg);
         form.append("media", media.file);
         const result = await fetch("/api/ads", { method: "POST", body: form });
         if (!result.ok) throw Error((await result.json().catch(() => null))?.error || "อัปโหลดไม่สำเร็จ กรุณาลองอีกครั้ง");
         setMedia(undefined);
       } else {
-        await api("/ads", { method: "POST", body: { ...content, post_id: draft.post_id || null, package: pkg } });
+        await api("/ads", { method: "POST", body: { ...content, placements, post_id: draft.post_id || null, package: pkg } });
       }
       setMediaError("");
-      notify("ลงโฆษณาแล้ว ระบบจะหมุนเวียนให้บริษัทอื่นเห็นในเครือข่ายธุรกิจ");
+      notify("ลงโฆษณาแล้ว ระบบจะหมุนเวียนให้บริษัทอื่นเห็นในพื้นที่ที่เลือก");
       setDraft((d) => ({ ...d, title: "", body: "" }));
       if (phone) { setStep(0); setPeek(false); }
       await load();
@@ -219,13 +225,13 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
   const sample = phone && (
     <section className="ad-sample" aria-label="ตัวอย่างโฆษณา">
       <div className="ad-placements">
-        {["ฟีดเครือข่ายธุรกิจ", "แถบด้านขวา"].map((name, i) => (
-          <button key={name} type="button" aria-pressed={compact === !!i} onClick={() => setCompact(!!i)}>
-            {name}
+        {placements.map(slot => (
+          <button key={slot} type="button" aria-pressed={slot === shownSlot} onClick={() => setSampleSlot(slot)}>
+            {slot === "sidebar" ? "แถบขวา" : slot === "feed" ? "ฟีด" : "ภาพรวม"}
           </button>
         ))}
       </div>
-      <AdCard ad={preview} preview compact={compact} />
+      <AdCard ad={preview} preview compact={shownSlot === "sidebar"} />
     </section>
   );
   return (
@@ -368,6 +374,23 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
           )}
           {(!phone || step === 1) && (
             <>
+              {phone && <fieldset className="ad-slot-picker">
+                <legend>พื้นที่แสดงโฆษณา</legend>
+                <p>เลือกได้หลายจุด จ่ายครั้งเดียวตามแพ็กเกจ</p>
+                {adSlots.map(slot => {
+                  const Icon = { dashboard: LayoutDashboard, feed: Newspaper, sidebar: PanelRight }[slot];
+                  const selected = placements.includes(slot);
+                  return <button key={slot} type="button" aria-pressed={selected} onClick={() => {
+                    setPlacements(adSlots.filter(s => s === slot ? !selected : placements.includes(s)));
+                    setError("");
+                  }}>
+                    <Icon size={20}/>
+                    <span>{slotNames[slot]}<small>{{dashboard:"การ์ดด้านบนของหน้าภาพรวม",feed:"แทรกระหว่างโพสต์ของบริษัท",sidebar:"เมนู ✨ โอกาสและบริษัทแนะนำ"}[slot]}</small></span>
+                    <i>{selected && <Check size={15}/>}</i>
+                  </button>;
+                })}
+                {!placements.length && <small role="alert">เลือกอย่างน้อย 1 จุดเพื่อไปต่อ</small>}
+              </fieldset>}
               {phone ? (
                 <h3>
                   <UsersRound size={20} /> กลุ่มเป้าหมาย
@@ -414,6 +437,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
               {sample}
               {media && <AdSize media={media} />}
               <dl className="ad-summary">
+                <div><dt>พื้นที่แสดง</dt><dd>{slotSummary(placements)}</dd></div>
                 {content.cta_label && (
                   <div>
                     <dt>ลิงก์ปุ่ม</dt>
@@ -459,7 +483,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
               </button>
             )}
             {phone && step < 2 ? (
-              <button key="next" type="submit" disabled={preparing || (step === 1 && !chosen)} className="primary">
+              <button key="next" type="submit" disabled={preparing || (step === 1 && (!chosen || !placements.length))} className="primary">
                 {step === 0 ? "ถัดไป" : "ตรวจสอบโฆษณา"} <ArrowRight size={17} />
               </button>
             ) : !owner ? (
@@ -492,7 +516,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
       {phone && confirming && chosen && (
         <Modal title="ยืนยันการลงโฆษณา" className="ad-purchase" onClose={() => setConfirming(false)}>
           <strong>{draft.title}</strong>
-          <p>แสดงโฆษณา {chosen.name} ในเครือข่ายธุรกิจ</p>
+          <p>แสดง {chosen.name} · {slotSummary(placements)}</p>
           <div className="ad-charge">
             <Coins size={20} /> ใช้ {chosen.coins} เหรียญ
             <small>หลังยืนยันจะเหลือ {(studio.balance - chosen.coins).toLocaleString("th-TH")} เหรียญ</small>

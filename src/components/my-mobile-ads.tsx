@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CalendarDays, Eye, Megaphone, MousePointerClick, Pause, Play, Sparkles, UsersRound } from "lucide-react";
+import { slotSummary } from "@/lib/ad-placements";
 import type { MyAd } from "@/lib/ads";
 import type { Context } from "@/lib/types";
 import { AdCard } from "./ad-card";
@@ -46,9 +47,9 @@ export function MyMobileAds({ ads, ctx, onToggle, onCompose }: {
         <button type="button" onClick={onCompose}>กลับไปสร้างโฆษณา</button>
       </header>
       <div className="ad-location">
-        <strong><Sparkles size={17}/> แสดงที่หน้าเครือข่ายธุรกิจ</strong>
-        <p>โฆษณาหมุนเวียนในฟีดของบริษัทอื่นและแถบด้านขวา บนมือถือแตะ ✨ เพื่อเปิด “โอกาสและบริษัทแนะนำ”</p>
-        <p>ฟีดของคุณจะไม่แสดงโฆษณาตัวเอง แตะ “ดูตัวอย่าง” ในรายการเพื่อดูภาพที่ลูกค้าเห็น</p>
+        <strong><Sparkles size={17}/> พื้นที่แสดงโฆษณา</strong>
+        <p>โฆษณาหมุนเวียนให้บริษัทอื่นเห็นในพื้นที่ที่เลือกไว้ในแต่ละรายการ</p>
+        <p>หากเลือกแถบขวา แตะ ✨ ที่หน้าเครือข่ายธุรกิจเพื่อดูตัวอย่างของคุณ</p>
       </div>
       {!ads.length ? <p>ยังไม่มีโฆษณา เมื่อสร้างแล้วจะเห็นรูปและสถานะที่นี่</p> : <>
         <div className="ad-filters" role="group" aria-label="กรองตามสถานะ">
@@ -73,7 +74,7 @@ export function MyMobileAds({ ads, ctx, onToggle, onCompose }: {
                 <div className="ad-facts">
                   <span><CalendarDays size={15}/>{dates.format(new Date(a.starts_at))} – {dates.format(new Date(a.ends_at))}</span>
                   <span><UsersRound size={15}/>{a.target_industry ? "เห็นก่อน · " : ""}{industryLabel(a.target_industry)}</span>
-                  <span><Megaphone size={15}/>ฟีดเครือข่ายธุรกิจ · แถบด้านขวา</span>
+                  <span><Megaphone size={15}/>{slotSummary(a.placements)}</span>
                 </div>
                 <div className="ad-results">
                   <span><Eye size={15}/> {a.views} ดู</span>
@@ -93,10 +94,10 @@ export function MyMobileAds({ ads, ctx, onToggle, onCompose }: {
         </ul>
         <small>ยอดดูและคลิกนับอย่างละ 1 ครั้งต่อบริษัทต่อวัน การดูตัวอย่างไม่นับรวม</small>
       </>}
-      {preview && <Modal className="ad-live-preview" title="ตัวอย่างในเครือข่ายธุรกิจ" onClose={() => setPreview(undefined)}>
+      {preview && <Modal className="ad-live-preview" title="ตัวอย่างโฆษณา" onClose={() => setPreview(undefined)}>
         <AdCard preview ad={{ ...preview, company: ctx.company.name, company_id: ctx.company.id,
           has_logo: !!ctx.company.profile.logo, industry: String(ctx.company.profile.industry || "") }} />
-        <p>บริษัทในกลุ่มที่เลือกจะมีโอกาสเห็นก่อน ระบบหมุนเวียนโฆษณา จึงอาจไม่แสดงทุกครั้งที่เปิดฟีด</p>
+        <p>บริษัทในกลุ่มที่เลือกจะมีโอกาสเห็นก่อน ระบบหมุนเวียนโฆษณา จึงอาจไม่แสดงทุกครั้งที่เปิดหน้า</p>
       </Modal>}
     </section>
   );

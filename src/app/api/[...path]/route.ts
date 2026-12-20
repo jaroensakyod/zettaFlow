@@ -566,7 +566,7 @@ async function handle(req: NextRequest) {
     if (path[0] === "ads") {
       // ลงโฆษณา: GET studio (packages, my ads, coins), POST buy, PATCH pause/resume,
       // GET /ads/live for the feed, POST /ads/<id>/track {kind: view|click}.
-      if (path[1] === "live") return response(await liveAds(ctx));
+      if (path[1] === "live") return response(await liveAds(ctx, req.nextUrl.searchParams.get("placement")));
       if (method === "GET" && path[2] === "media") return await adMediaResponse(ctx, path[1], req.headers.get("range"));
       if (path[2] === "track") {
         await trackAd(ctx, path[1], await body(req));
@@ -579,7 +579,8 @@ async function handle(req: NextRequest) {
         const file = form.get("media");
         assert(form.getAll("media").length === 1 && file instanceof File, "เลือกได้เพียง 1 ไฟล์");
         const fields = Object.fromEntries(form);
-        return response(await buyAd(ctx, { ...fields, post_id: fields.post_id || null }, file), 201);
+        const placements = form.has("placements") ? form.getAll("placements") : undefined;
+        return response(await buyAd(ctx, { ...fields, placements, post_id: fields.post_id || null }, file), 201);
       }
       if (method === "POST") return response(await buyAd(ctx, await body(req)), 201);
       if (method === "PATCH") {
