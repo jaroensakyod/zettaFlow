@@ -197,7 +197,7 @@ export const lineLink = (id: string) => {
   return "https://line.me/R/ti/p/" + (v.startsWith("@") ? "@" + encodeURIComponent(v.slice(1)) : "~" + encodeURIComponent(v));
 };
 
-function usePhoneFeed() {
+export function usePhoneFeed() {
   const [phone, setPhone] = useState(false);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 640px)");

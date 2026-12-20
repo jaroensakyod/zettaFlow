@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, ImagePlus, Send, Pause, Play, Plus, Trash2, Volume2, VolumeX } from "lucide-react";
+import { Check, Star, ChevronLeft, ChevronRight, ImagePlus, Send, Pause, Play, Plus, Trash2, Volume2, VolumeX } from "lucide-react";
 import { api, Modal } from "./shared";
 import { prepareAttachment, type Attachment } from "./ad-media";
 import { durationError, maxStorySeconds, storyChunk } from "@/lib/ad-media";
@@ -98,7 +98,13 @@ function ClipCover({ story, local, onCover }: {
   </>;
 }
 
-export function StoryRail({ ctx, notify }: { ctx: Context; notify: (message: string) => void }) {
+export function StoryRail({ ctx, notify, profileId, logo, showHighlights }: {
+  ctx: Context; notify: (message: string) => void;
+  profileId?: string; logo?: RefObject<HTMLSpanElement | null>; showHighlights?: boolean;
+}) {
+  const [collection, setCollection] = useState("");
+  const [editing, setEditing] = useState<Story | null | undefined>();
+  const [now, setNow] = useState(Date.now);
   const preview = useRef<HTMLVideoElement>(null);
   const localCovers = useRef(new Map<string, string>());
   const [covers, setCovers] = useState<Record<string, string>>({});
@@ -114,8 +120,16 @@ export function StoryRail({ ctx, notify }: { ctx: Context; notify: (message: str
   const rail = useRef<HTMLDivElement>(null);
   const request = useRef(0);
   const writer = ctx.member.role !== "viewer" && !ctx.support;
-  const index = items.findIndex(s => s.id === current);
-  const active = items[index];
+  const canEdit = (s: Story) => writer && s.companyId === ctx.company.id && (s.mine || ctx.member.role === "owner");
+  const live = items.filter(s => s.expires > now);
+  const playlist = collection ? items.filter(s => s.highlight === collection) : live;
+  const index = playlist.findIndex(s => s.id === current);
+  const active = playlist[index];
+  const names = [...new Set(items.filter(s => s.companyId === ctx.company.id && s.highlight).map(s => s.highlight))];
+  const groups = new Map<string, Story>();
+  if (profileId) for (const s of items) {
+    if (s.highlight && !groups.has(s.highlight)) groups.set(s.highlight, s);
+  }
   function remember(story: Story, image: Blob) {
     if (localCovers.current.has(story.id)) return;
     const url = URL.createObjectURL(image);
@@ -148,12 +162,12 @@ export function StoryRail({ ctx, notify }: { ctx: Context; notify: (message: str
   const load = useCallback(async () => {
     const seq = ++request.current;
     try {
-      const list: Story[] = await api(path);
-      if (request.current === seq) { setItems(list); setOffline(false); }
+      const list: Story[] = await api(profileId ? path + "?company=" + encodeURIComponent(profileId) : path);
+      if (request.current === seq) { setNow(Date.now()); setItems(list); setOffline(false); }
     } catch {
       if (request.current === seq) setOffline(true);
     }
-  }, []);
+  }, [profileId]);
   useEffect(() => {
     void load();
     const refresh = () => { if (!document.hidden) void load(); };
@@ -162,10 +176,15 @@ export function StoryRail({ ctx, notify }: { ctx: Context; notify: (message: str
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
   }, [load]);
   useEffect(() => {
-    if (!items.length) return;
-    const expiry = setTimeout(() => setItems(old => old.filter(s => s.expires > Date.now())), Math.max(0, items[items.length - 1].expires - Date.now()));
+    const next = items.filter(s => s.expires > now).at(-1);
+    if (!next) return;
+    const expiry = setTimeout(() => {
+      const time = Date.now();
+      setNow(time);
+      setItems(old => old.filter(s => s.expires > time || (profileId && s.highlight)));
+    }, Math.max(1, next.expires - Date.now()));
     return () => clearTimeout(expiry);
-  }, [items]);
+  }, [items, now, profileId]);
   useEffect(() => () => { if (draft) URL.revokeObjectURL(draft.url); }, [draft]);
 
   async function select(file?: File) {
@@ -187,7 +206,7 @@ export function StoryRail({ ctx, notify }: { ctx: Context; notify: (message: str
       const id = await share(draft.file, setProgress);
       request.current++;
       const posted: Story = {
-        id, cover: false, mine: true, companyId: ctx.company.id, company: ctx.company.name, logo: !!ctx.company.profile.logo,
+        id, highlight: "", cover: false, mine: true, companyId: ctx.company.id, company: ctx.company.name, logo: !!ctx.company.profile.logo,
         author: ctx.user.name && ctx.user.name !== ctx.user.email ? ctx.user.name : ctx.company.name,
         video: draft.video, expires: Date.now() + 86400000,
       };
@@ -197,6 +216,7 @@ export function StoryRail({ ctx, notify }: { ctx: Context; notify: (message: str
       setComposing(false);
       setDraft(undefined);
       rail.current?.scrollTo({ left: 0 });
+      if (profileId) setEditing(posted);
       notify("แชร์สตอรี่แล้ว");
     } catch (e) { setError(shareError(e)); }
     finally { setBusy(false); }
@@ -211,24 +231,58 @@ export function StoryRail({ ctx, notify }: { ctx: Context; notify: (message: str
       notify("ลบสตอรี่แล้ว");
     } catch (e) { notify((e as Error).message); }
   }
+  async function highlight(ids: string[], name: string) {
+    await api(path, { method: "PATCH", body: { ids, name } });
+    request.current++;
+    setItems(old => old.map(s => ids.includes(s.id) ? { ...s, highlight: name } : s)
+      .filter(s => s.expires > Date.now() || (profileId && s.highlight)));
+    setEditing(undefined);
+    notify(name ? "บันทึกไฮไลท์แล้ว" : "นำออกจากไฮไลท์แล้ว");
+  }
+  const thumbnail = (s: Story) => s.video
+    ? <ClipCover story={s} local={covers[s.id]} onCover={remember}/>
+    : <img src={media(s)} loading="lazy" alt=""/>;
+  const createStory = () => { setEditing(undefined); setComposing(true); input.current?.click(); };
+  const ownPage = profileId === ctx.company.id && writer;
   if (!writer && !items.length && !offline) return null;
   const picker = <input hidden type="file" ref={input} accept="image/jpeg,image/png,image/webp,image/heic,image/heif,video/mp4,video/quicktime"
     onChange={e => { void select(e.target.files?.[0]); e.target.value = ""; }} />;
   return <>
-    <div ref={rail} className="story-rail" aria-label="สตอรี่เครือข่ายธุรกิจ">
+    {profileId ? <>
+      {ownPage && picker}
+      {logo?.current && live.length > 0 && createPortal(
+        <button className="cp-story-ring" aria-label="ดูสตอรี่บริษัท" onClick={() => {
+          setCollection(""); setCurrent(live[0].id);
+        }} />, logo.current)}
+      {showHighlights && (ownPage || groups.size > 0) && <section className="cp-highlights">
+        <h3>ไฮไลท์</h3>
+        <div className="story-rail" aria-label="ไฮไลท์บริษัท">
+          {ownPage && <button className="highlight-create" onClick={() => setEditing(null)}>
+            <span><Plus size={23}/></span>สร้างไฮไลท์
+          </button>}
+          {Array.from(groups, ([name, first]) =>
+            <button className="story-tile" key={name} onClick={() => { setCollection(name); setCurrent(first.id); }}>
+              {thumbnail(first)}<b>{name}</b>
+            </button>)}
+        </div>
+      </section>}
+    </> : <div ref={rail} className="story-rail" aria-label="สตอรี่เครือข่ายธุรกิจ">
       {writer && <>
         {picker}
-        <button className="story-create" disabled={busy} onClick={() => { setComposing(true); input.current?.click(); }}>
+        <button className="story-create" disabled={busy} onClick={createStory}>
           <span><Plus size={24}/></span>สร้างสตอรี่
         </button>
       </>}
-      {items.map(s => <button className="story-tile" key={s.id} onClick={() => setCurrent(s.id)}
+      {live.map(s => <button className="story-tile" key={s.id} onClick={() => setCurrent(s.id)}
         aria-label={`ดูสตอรี่ ${s.author} · ${s.company}`}>
-        {s.video ? <ClipCover story={s} local={covers[s.id]} onCover={remember}/> : <img src={media(s)} loading="lazy" alt=""/>}
+        {thumbnail(s)}
         <i>{s.logo ? <img src={"/api/feed/logo/" + s.companyId} alt=""/> : s.author.slice(0, 1)}</i>
         <b>{s.mine ? "ของคุณ" : s.author}</b>
       </button>)}
-    </div>
+    </div>}
+    {editing !== undefined && createPortal(<HighlightEditor story={editing} names={names} save={highlight}
+      options={live.filter(s => canEdit(s) && !s.highlight)} thumbnail={thumbnail}
+      close={() => setEditing(undefined)} create={createStory}/>, document.body)}
     {offline && <button className="story-retry" onClick={load}>โหลดสตอรี่ไม่ได้ · แตะเพื่อลองอีกครั้ง</button>}
     {composing && createPortal(<Modal className="story-compose" title="สร้างสตอรี่" onClose={() => {
       if (!busy) { setComposing(false); setDraft(undefined); setError(""); }
@@ -250,12 +304,14 @@ export function StoryRail({ ctx, notify }: { ctx: Context; notify: (message: str
     {active && createPortal(<StoryPlayer key={active.id} story={active} first={index === 0}
       poster={covers[active.id] || (active.cover ? coverUrl(active.id) : undefined)}
       onCover={image => remember(active, image)}
-      move={delta => setCurrent(items[index + delta]?.id || "")} close={() => setCurrent("")}
+      edit={canEdit(active) ? () => { setCurrent(""); setEditing(active); } : undefined}
+      move={delta => setCurrent(playlist[index + delta]?.id || "")} close={() => setCurrent("")}
       remove={active.mine && !ctx.support ? remove : undefined} />, document.body)}
   </>;
 }
 
-function StoryPlayer({ story, first, move, close, remove, poster, onCover }: {
+function StoryPlayer({ story, first, move, close, remove, poster, onCover, edit }: {
+  edit?: () => void;
   poster?: string; onCover: (image: Blob) => void;
   story: Story; first: boolean; move: (delta: number) => void; close: () => void; remove?: () => void;
 }) {
@@ -303,7 +359,64 @@ function StoryPlayer({ story, first, move, close, remove, poster, onCover }: {
       <strong>{story.company}</strong>
       {!failed && <button aria-label={paused ? "เล่นต่อ" : "หยุดชั่วคราว"} onClick={toggle}>{paused ? <Play/> : <Pause/>}</button>}
       {story.video && <button aria-label={muted ? "เปิดเสียง" : "ปิดเสียง"} onClick={() => setMuted(!muted)}>{muted ? <VolumeX/> : <Volume2/>}</button>}
+      {edit && <button className="highlight-toggle" aria-label={story.highlight ? "จัดการไฮไลท์" : "เพิ่มลงไฮไลท์"} onClick={edit}>
+        <Star fill={story.highlight ? "#ffcd48" : "none"} color={story.highlight ? "#ffcd48" : "currentColor"} />ไฮไลท์
+      </button>}
       {remove && <button aria-label="ลบสตอรี่" onClick={() => { video.current?.pause(); setPaused(true); remove(); }}><Trash2/></button>}
     </div>
+  </Modal>;
+}
+
+function HighlightEditor({ story, options, names, thumbnail, save, close, create }: {
+  story: Story | null; options: Story[]; names: string[]; thumbnail: (s: Story) => ReactNode;
+  save: (ids: string[], name: string) => Promise<void>; close: () => void; create: () => void;
+}) {
+  const [ids, select] = useState<string[]>(story ? [story.id] : []);
+  // The network rail only contains live stories. Include names from older saved collections too.
+  const [savedNames, setSavedNames] = useState<string[]>([]);
+  useEffect(() => {
+    if (!story) return;
+    api(path + "?company=" + encodeURIComponent(story.companyId))
+      .then((rows: Story[]) => setSavedNames(rows.map(s => s.highlight).filter(Boolean)))
+      .catch(() => {});
+  }, [story]);
+  const collections = [...new Set([...names, ...savedNames])];
+  const [name, setName] = useState(story?.highlight || "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  async function submit(value: string) {
+    if (saving || !ids.length) return;
+    if (!value && !confirm("นำสตอรี่นี้ออกจากไฮไลท์? หากครบ 24 ชั่วโมงแล้วจะไม่สามารถดูได้อีก")) return;
+    setSaving(true);
+    try { await save(ids, value); }
+    catch (e) { setError((e as Error).message); setSaving(false); }
+  }
+  return <Modal className="highlight-editor" title={story?.highlight ? "จัดการไฮไลท์" : story ? "เพิ่มลงไฮไลท์" : "สร้างไฮไลท์"} onClose={close}>
+    {story || options.length ? <>
+      <label>ชื่อไฮไลท์
+        <input maxLength={32} value={name} placeholder="เช่น ผลงานของเรา" onChange={e => setName(e.target.value)}/>
+      </label>
+      {!!collections.length && <div className="highlight-names">
+        {collections.map(n => <button key={n} aria-pressed={name === n} onClick={() => setName(n)}>{n}</button>)}
+      </div>}
+      {story ? <div className="story-tile selected-highlight">{thumbnail(story)}</div> : <>
+        <p>เลือกสตอรี่ · {ids.length}/30</p>
+        <div className="highlight-grid">
+          {options.map((s, i) => <button key={s.id} className="story-tile" aria-label={"สตอรี่ " + (i + 1)}
+            aria-pressed={ids.includes(s.id)} disabled={ids.length >= 30 && !ids.includes(s.id)}
+            onClick={() => select(old => old.includes(s.id) ? old.filter(id => id !== s.id) : [...old, s.id])}>
+            {thumbnail(s)}{ids.includes(s.id) && <i><Check size={15}/></i>}
+          </button>)}
+        </div>
+      </>}
+      {error && <p role="alert" className="form-error">{error}</p>}
+      <button className="primary" disabled={saving || !name.trim() || !ids.length} onClick={() => submit(name.trim())}>
+        {saving ? "กำลังบันทึก…" : "บันทึกไฮไลท์"}
+      </button>
+      {story?.highlight && <button disabled={saving} className="highlight-remove" onClick={() => submit("")}>นำออกจากไฮไลท์</button>}
+    </> : <>
+      <p>ยังไม่มีสตอรี่ให้เลือก แชร์สตอรี่แล้วเก็บไว้ในไฮไลท์ได้เลย</p>
+      <button className="primary" onClick={create}><Plus size={18}/> สร้างสตอรี่</button>
+    </>}
   </Modal>;
 }

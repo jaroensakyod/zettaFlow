@@ -2,7 +2,8 @@
 // A company's page in the business network (ours or another company's): cover, logo, and three tabs — ทั้งหมด
 // (updates), สินค้าและบริการ (active packages, if the company shows them) and เกี่ยวกับ (company facts; on our own
 // page the full editable company form with public/private switches). Also the บริษัท page of the top menu.
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { StoryRail } from "./story-rail";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { CoverPositioner } from "./cover-positioner";
 import {
@@ -31,7 +32,7 @@ import {
 import type { Context, FeedPost } from "@/lib/types";
 import type { CompanyProduct, CompanyProfile, FollowRow } from "@/lib/feed";
 import { api, Empty, Loading, money } from "./shared";
-import { CompanyLogo, PostCard, lineLink } from "./feed";
+import { CompanyLogo, PostCard, lineLink, usePhoneFeed } from "./feed";
 import { CompanySettings, saveCompanyImage, saveCompanyVisibility } from "./settings";
 import { publicSet, visibilityValue } from "@/lib/company-visibility";
 
@@ -66,6 +67,8 @@ export function CompanyProfilePage({
   /** Extra cards under our own เกี่ยวกับ tab (e.g. demo sample data). */
   aboutExtra?: ReactNode;
 }) {
+  const phone = usePhoneFeed();
+  const logo = useRef<HTMLSpanElement>(null);
   const params = useSearchParams(),
     id = params.get("id") || ctx.company.id,
     [profile, setProfile] = useState<CompanyProfile | null>(null),
@@ -157,14 +160,14 @@ export function CompanyProfilePage({
             />
           )}
           {canEdit && !placing && (
-            <label className={"cp-cover-edit" + (uploading === "cover" ? " busy" : "")}>
+            <label aria-label={coverSrc ? "เปลี่ยนรูปปก" : "เพิ่มรูปปก"} className={"cp-cover-edit" + (uploading === "cover" ? " busy" : "")}>
               <Camera size={16} /> {uploading === "cover" ? "กำลังอัปโหลด…" : coverSrc ? "เปลี่ยนรูปปก" : "เพิ่มรูปปก"}
               {picker("cover")}
             </label>
           )}
         </div>
         <div className="cp-head">
-          <span className="cp-logo">
+          <span className="cp-logo" ref={logo}>
             <CompanyLogo id={p.id} name={p.name} logo={logoSrc} size={200} />
             {canEdit && (
               <label className={"cp-logo-edit" + (uploading === "logo" ? " busy" : "")} title="เปลี่ยนโลโก้" aria-label="เปลี่ยนโลโก้">
@@ -246,6 +249,9 @@ export function CompanyProfilePage({
         </nav>
       </section>
 
+      {phone && !ctx.demo && (
+        <StoryRail key={p.id} ctx={ctx} notify={notify} profileId={p.id} logo={logo} showHighlights={tab === "all"} />
+      )}
       {tab === "all" || tab === "followers" || tab === "following" ? (
         <div className="cp-body">
           <aside className="cp-side">

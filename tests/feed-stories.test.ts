@@ -80,6 +80,25 @@ test("story visibility, ownership, playback ranges and expiry", async t => {
   const cover = await stories(b, new Request(coverUrl), token);
   assert.equal(cover.headers.get("Content-Type"), "image/jpeg");
   assert.deepEqual(Buffer.from(await cover.arrayBuffer()), jpeg);
+  const highlight = (ids: string[], name = "Company news") => new Request(url, {
+    method: "PATCH", body: JSON.stringify({ ids, name }),
+  });
+  const photo = (await (await stories(a, upload())).json()).id;
+  await assert.rejects(stories(b, highlight([token])), /สิทธิ์/);
+  await assert.rejects(stories(ctx("a","viewer"), highlight([token])), /สิทธิ์/);
+  await assert.rejects(stories(a, highlight([token, crypto.randomUUID()])), /สิทธิ์/);
+  assert.equal((await (await stories(b, new Request(url))).json()).find((s: {id: string}) => s.id === token).highlight, "");
+  await stories(a, highlight([token, photo]));
+  await db.run("UPDATE feed_stories SET expires_at=1");
+  await purgeStories();
+  assert.deepEqual(await (await stories(b, new Request(url))).json(), []);
+  const profile = await (await stories(b, new Request(url + "?company=a"))).json();
+  assert.deepEqual(profile.map((s: {highlight: string}) => s.highlight), ["Company news", "Company news"]);
+  assert.deepEqual(await (await stories(b, new Request(url + "?company=b"))).json(), []);
+  assert.equal((await stories(b, new Request(coverUrl), token)).status, 200);
+  assert.equal((await stories(b, new Request(url), photo)).status, 200);
+  await stories(a, highlight([photo], ""));
+  await assert.rejects(stories(b, new Request(url), photo), /หมดอายุ/);
   await stories(a, del, token);
   await assert.rejects(stories(b, new Request(coverUrl), token), /หมดอายุ/);
   assert.deepEqual(await (await d1Blobs()).list("stories/"), []);
