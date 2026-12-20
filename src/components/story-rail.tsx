@@ -38,22 +38,70 @@ async function share(file: File, progress: (n: number) => void): Promise<string>
   return (await send(path + "/" + id, { method: "POST" })).id;
 }
 
-function ClipCover({ story }: { story: Story }) {
+const coverUrl = (id: string) => "/api" + path + "/" + id + "?cover=1";
+
+function frame(node: HTMLVideoElement | null): Blob | null {
+  if (!node || node.readyState < 2 || !node.videoWidth || !node.videoHeight) return null;
+  const canvas = document.createElement("canvas");
+  const ratio = Math.min(1, 540 / Math.max(node.videoWidth, node.videoHeight));
+  canvas.width = Math.max(1, Math.round(node.videoWidth * ratio));
+  canvas.height = Math.max(1, Math.round(node.videoHeight * ratio));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  try {
+    ctx.drawImage(node, 0, 0, canvas.width, canvas.height);
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    if (!pixels.some((value, i) => i % 4 !== 3 && value > 18)) return null;
+    const raw = atob(canvas.toDataURL("image/jpeg", .84).split(",")[1]);
+    return new Blob([Uint8Array.from(raw, c => c.charCodeAt(0))], { type: "image/jpeg" });
+  } catch { return null; }
+}
+
+async function saveCover(id: string, image: Blob) {
+  const result = await fetch(coverUrl(id), { method: "PUT", body: image, keepalive: image.size <= 60000 });
+  if (!result.ok) throw Error("บันทึกภาพปกไม่ได้");
+}
+
+function ClipCover({ story, local, onCover }: {
+  story: Story; local?: string; onCover: (story: Story, image: Blob) => void;
+}) {
   const ref = useRef<HTMLVideoElement>(null);
+  const [broken, setBroken] = useState(false);
+  const src = local || (story.cover && !broken ? coverUrl(story.id) : "");
   useEffect(() => {
-    const node = ref.current!;
+    const node = ref.current;
+    if (src || !node) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
-      node.src = media(story) + "#t=0.001";
       observer.disconnect();
+      node.muted = true;
+      node.src = media(story);
+      node.load();
+      void node.play().catch(() => {});
     });
     observer.observe(node);
-    return () => observer.disconnect();
-  }, [story.id]);
-  return <><video ref={ref} muted playsInline preload="metadata" /><Play className="story-play" size={14} fill="white" /></>;
+    return () => { observer.disconnect(); node.pause(); node.removeAttribute("src"); node.load(); };
+  }, [story.id, src]);
+  function capture() {
+    const node = ref.current;
+    if (!node || node.seeking) return;
+    const image = frame(node);
+    if (image || node.currentTime >= 2) node.pause();
+    if (image) onCover(story, image);
+  }
+  return <>
+    {src ? <img src={src} alt="" loading="lazy" onError={() => setBroken(true)}/> :
+      <video ref={ref} muted playsInline preload="auto"
+        onLoadedMetadata={e => { e.currentTarget.currentTime = Math.min(.4, e.currentTarget.duration / 2); }}
+        onSeeked={capture} onLoadedData={capture} onTimeUpdate={capture}/>}
+    <Play className="story-play" size={14} fill="white" />
+  </>;
 }
 
 export function StoryRail({ ctx, notify }: { ctx: Context; notify: (message: string) => void }) {
+  const preview = useRef<HTMLVideoElement>(null);
+  const localCovers = useRef(new Map<string, string>());
+  const [covers, setCovers] = useState<Record<string, string>>({});
   const [items, setItems] = useState<Story[]>([]);
   const [offline, setOffline] = useState(false);
   const [current, setCurrent] = useState("");
@@ -68,6 +116,35 @@ export function StoryRail({ ctx, notify }: { ctx: Context; notify: (message: str
   const writer = ctx.member.role !== "viewer" && !ctx.support;
   const index = items.findIndex(s => s.id === current);
   const active = items[index];
+  function remember(story: Story, image: Blob) {
+    if (localCovers.current.has(story.id)) return;
+    const url = URL.createObjectURL(image);
+    localCovers.current.set(story.id, url);
+    setCovers(old => ({ ...old, [story.id]: url }));
+    if (story.mine && !story.cover && writer) {
+      void saveCover(story.id, image).catch(() => {
+        // A local cover remains usable offline. Retry once when a transient failure clears.
+        setTimeout(() => {
+          if (localCovers.current.has(story.id)) void saveCover(story.id, image).catch(() => {});
+        }, 3000);
+      });
+    }
+  }
+  useEffect(() => {
+    const urls = localCovers.current;
+    return () => { urls.forEach(url => URL.revokeObjectURL(url)); urls.clear(); };
+  }, []);
+  useEffect(() => {
+    let removed = false;
+    for (const [id, url] of localCovers.current) {
+      if (!items.some(item => item.id === id)) {
+        URL.revokeObjectURL(url);
+        localCovers.current.delete(id);
+        removed = true;
+      }
+    }
+    if (removed) setCovers(Object.fromEntries(localCovers.current));
+  }, [items]);
   const load = useCallback(async () => {
     const seq = ++request.current;
     try {
@@ -106,13 +183,15 @@ export function StoryRail({ ctx, notify }: { ctx: Context; notify: (message: str
     setError("");
     try {
       setProgress(0);
+      const image = frame(preview.current);
       const id = await share(draft.file, setProgress);
       request.current++;
       const posted: Story = {
-        id, mine: true, companyId: ctx.company.id, company: ctx.company.name, logo: !!ctx.company.profile.logo,
+        id, cover: false, mine: true, companyId: ctx.company.id, company: ctx.company.name, logo: !!ctx.company.profile.logo,
         author: ctx.user.name && ctx.user.name !== ctx.user.email ? ctx.user.name : ctx.company.name,
         video: draft.video, expires: Date.now() + 86400000,
       };
+      if (image) remember(posted, image);
       setItems(old => [posted, ...old.filter(s => s.id !== id)]);
       setOffline(false);
       setComposing(false);
@@ -145,7 +224,7 @@ export function StoryRail({ ctx, notify }: { ctx: Context; notify: (message: str
       </>}
       {items.map(s => <button className="story-tile" key={s.id} onClick={() => setCurrent(s.id)}
         aria-label={`ดูสตอรี่ ${s.author} · ${s.company}`}>
-        {s.video ? <ClipCover story={s}/> : <img src={media(s)} loading="lazy" alt=""/>}
+        {s.video ? <ClipCover story={s} local={covers[s.id]} onCover={remember}/> : <img src={media(s)} loading="lazy" alt=""/>}
         <i>{s.logo ? <img src={"/api/feed/logo/" + s.companyId} alt=""/> : s.author.slice(0, 1)}</i>
         <b>{s.mine ? "ของคุณ" : s.author}</b>
       </button>)}
@@ -156,7 +235,7 @@ export function StoryRail({ ctx, notify }: { ctx: Context; notify: (message: str
     }}>
       <div className="story-preview">
         {draft ? draft.video
-          ? <video playsInline autoPlay muted loop controls src={draft.url + "#t=0.001"}/>
+          ? <video ref={preview} playsInline autoPlay muted loop controls src={draft.url + "#t=0.001"}/>
           : <><img className="story-blur" src={draft.url} alt=""/><img src={draft.url} alt="ตัวอย่างสตอรี่"/></>
           : busy ? <span>กำลังเตรียม…</span> : <button onClick={() => input.current?.click()}><ImagePlus/> เลือกรูปหรือวิดีโอ</button>}
       </div>
@@ -169,12 +248,15 @@ export function StoryRail({ ctx, notify }: { ctx: Context; notify: (message: str
       </div>
     </Modal>, document.body)}
     {active && createPortal(<StoryPlayer key={active.id} story={active} first={index === 0}
+      poster={covers[active.id] || (active.cover ? coverUrl(active.id) : undefined)}
+      onCover={image => remember(active, image)}
       move={delta => setCurrent(items[index + delta]?.id || "")} close={() => setCurrent("")}
       remove={active.mine && !ctx.support ? remove : undefined} />, document.body)}
   </>;
 }
 
-function StoryPlayer({ story, first, move, close, remove }: {
+function StoryPlayer({ story, first, move, close, remove, poster, onCover }: {
+  poster?: string; onCover: (image: Blob) => void;
   story: Story; first: boolean; move: (delta: number) => void; close: () => void; remove?: () => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -203,9 +285,16 @@ function StoryPlayer({ story, first, move, close, remove }: {
         if (Math.abs(dx) > 45 && (dx < 0 || !first)) { e.preventDefault(); move(dx < 0 ? 1 : -1); }
       }}>
       {failed ? <p>เปิดสตอรี่นี้ไม่ได้</p> : story.video
-        ? <video ref={video} playsInline autoPlay muted={muted} src={media(story)} onEnded={() => move(1)}
+        ? <video ref={video} poster={poster} playsInline autoPlay muted={muted} src={media(story)} onEnded={() => move(1)}
             onPlay={() => setPaused(false)} onPause={() => setPaused(true)} onError={() => setFailed(true)}
-            onTimeUpdate={e => setProgress(100 * e.currentTarget.currentTime / e.currentTarget.duration || 0)} />
+            onTimeUpdate={e => {
+              const node = e.currentTarget;
+              setProgress(100 * node.currentTime / node.duration || 0);
+              if (!poster && node.currentTime > 0 && node.currentTime < 4) {
+                const image = frame(node);
+                if (image) onCover(image);
+              }
+            }} />
         : <img alt={story.author} src={media(story)} onLoad={() => setLoaded(true)} onError={() => setFailed(true)}/>}
       {!first && <button aria-label="สตอรี่ก่อนหน้า" onClick={() => move(-1)}><ChevronLeft/></button>}
       <button aria-label="สตอรี่ถัดไป" onClick={() => move(1)}><ChevronRight/></button>

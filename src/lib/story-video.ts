@@ -96,7 +96,7 @@ export async function uploadVideo(req: Request, company: string, user: string, a
   return Response.json({ id }, { status: 201 });
 }
 
-export function streamVideo(key: string, parts: Parts, range: string | null) {
+export async function streamVideo(key: string, parts: Parts, range: string | null) {
   const { size } = parts;
   const match = range?.match(/^bytes=(\d*)-(\d*)$/);
   let offset = match?.[1] ? Number(match[1]) : match?.[2] ? Math.max(0, size - Number(match[2])) : 0;
@@ -108,6 +108,12 @@ export function streamVideo(key: string, parts: Parts, range: string | null) {
     "Content-Length": String(end - offset + 1),
   });
   if (match) headers.set("Content-Range", `bytes ${offset}-${end}/${size}`);
+  // Safari probes with bytes=0-1. A fixed buffer preserves Content-Length on Workers.
+  const sizeRequested = end - offset + 1;
+  if (sizeRequested <= storyChunk) {
+    const data = await read(parts, offset, sizeRequested);
+    return new Response(data.buffer as ArrayBuffer, { status: match ? 206 : 200, headers });
+  }
   const body = new ReadableStream({
     async pull(controller) {
       const length = Math.min(end - offset + 1, storyChunk - offset % storyChunk);

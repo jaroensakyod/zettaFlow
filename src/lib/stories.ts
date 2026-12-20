@@ -9,7 +9,7 @@ import type { Context } from "./types";
 
 export type Story = {
   id: string; company: string; companyId: string; author: string;
-  mine: boolean; video: boolean; expires: number; logo: boolean;
+  mine: boolean; video: boolean; cover: boolean; expires: number; logo: boolean;
 };
 const missing = "สตอรี่หมดอายุหรือถูกลบแล้ว";
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -24,12 +24,35 @@ export async function stories(ctx: Context, req: Request, id?: string) {
   const user = ctx.user.id;
   if (req.method === "GET" && !id) {
     const rows = await db.all<Story>(`SELECT s.id, s.company_id AS companyId, c.name AS company,
-      s.author_name AS author, s.expires_at AS expires, (s.author_id=? AND s.company_id=?) AS mine,
+      s.has_cover AS cover, s.author_name AS author, s.expires_at AS expires, (s.author_id=? AND s.company_id=?) AS mine,
       (s.media_key LIKE '%.mp4' OR s.media_key LIKE '%.mov') AS video,
       (length(coalesce(json_extract(c.profile,'$.logo'),''))>0) AS logo
       FROM feed_stories s JOIN companies c ON s.company_id=c.id WHERE s.expires_at>?
       ORDER BY s.expires_at DESC LIMIT 100`, [user, company, Date.now()]);
-    return json(rows.map(s => ({ ...s, mine: !!s.mine, logo: !!s.logo, video: !!s.video })));
+    return json(rows.map(s => ({ ...s, cover: !!s.cover, mine: !!s.mine, logo: !!s.logo, video: !!s.video })));
+  }
+  if (id && new URL(req.url).searchParams.has("cover")) {
+    const [row] = await db.all<{ media_key: string; company_id: string; author_id: string; has_cover: number }>(
+      "SELECT media_key,company_id,author_id,has_cover FROM feed_stories WHERE id=? AND expires_at>?", [z.uuid().parse(id), Date.now()]);
+    assert(row && /\.(mp4|mov)$/.test(row.media_key), missing, 404);
+    const key = row.media_key + ".cover.jpg";
+    if (req.method === "GET") {
+      assert(row.has_cover, missing, 404);
+      return streamMedia(key, null, "private, no-store");
+    }
+    assert(req.method === "PUT" && !ctx.support && ctx.member.role !== "viewer" &&
+      row.company_id === company && row.author_id === user, "ไม่มีสิทธิ์เปลี่ยนภาพปก", 403);
+    if (row.has_cover) return json({ ok: true });
+    assert(req.headers.get("content-type") === "image/jpeg" && Number(req.headers.get("content-length")) <= 250000, "ภาพปกไม่ถูกต้อง");
+    const blob = await req.blob();
+    assert(blob.size <= 250000, "ภาพปกไม่ถูกต้อง");
+    const { bytes } = await validateAdFile(new File([blob], "cover.jpg", { type: "image/jpeg" }));
+    const store = await d1Blobs();
+    await store.put(key, bytes, "image/jpeg");
+    const saved = await db.run("UPDATE feed_stories SET has_cover=1 WHERE id=? AND expires_at>?", [id, Date.now()]);
+    if (!saved.changes) await store.delete([key]);
+    assert(saved.changes, missing, 404);
+    return json({ ok: true });
   }
   const author = ctx.user.name && ctx.user.name !== ctx.user.email ? ctx.user.name : ctx.company.name;
   if ((req.method === "PUT" && id) || (req.method === "POST" && (id || req.headers.get("content-type")?.startsWith("application/json")))) {
@@ -78,6 +101,9 @@ export async function purgeStories() {
     "SELECT id,media_key,parts FROM feed_stories WHERE expires_at<=? AND (expires_at>=0 OR created_at<=?) ORDER BY expires_at LIMIT 12",
     [now, now - uploadLifetime]);
   if (!rows.length) return;
-  await (await d1Blobs()).delete(rows.flatMap(r => r.parts ? JSON.parse(r.parts).keys : [r.media_key]));
+  await (await d1Blobs()).delete(rows.flatMap(r => [
+    ...(r.parts ? JSON.parse(r.parts).keys : [r.media_key]),
+    ...(/\.(mp4|mov)$/.test(r.media_key) ? [r.media_key + ".cover.jpg"] : []),
+  ]));
   await db.run(`DELETE FROM feed_stories WHERE id IN (${rows.map(() => "?").join(",")})`, rows.map(r => r.id));
 }

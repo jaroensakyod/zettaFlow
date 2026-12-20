@@ -69,6 +69,18 @@ test("story visibility, ownership, playback ranges and expiry", async t => {
   const playback = await stories(b, new Request(url, { headers: { Range: `bytes=${storyChunk-5}-${storyChunk+8}` } }), token);
   assert.equal(playback.status, 206);
   assert.deepEqual(Buffer.from(await playback.arrayBuffer()), bytes.subarray(storyChunk-5,storyChunk+9));
+  const coverUrl = url + "/" + token + "?cover=1";
+  const jpeg = Buffer.from("ffd8" + "00".repeat(25) + "ffd9", "hex");
+  const sendCover = (body = jpeg) => new Request(coverUrl, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body });
+  await assert.rejects(stories(b, sendCover(), token), /สิทธิ์/);
+  await assert.rejects(stories(a, sendCover(Buffer.alloc(30)), token), /รูป/);
+  await assert.rejects(stories(b, new Request(coverUrl), token), /หมดอายุ/);
+  assert.equal((await stories(a, sendCover(), token)).status, 200);
+  assert.equal((await (await stories(b, new Request(url))).json())[0].cover, true);
+  const cover = await stories(b, new Request(coverUrl), token);
+  assert.equal(cover.headers.get("Content-Type"), "image/jpeg");
+  assert.deepEqual(Buffer.from(await cover.arrayBuffer()), jpeg);
   await stories(a, del, token);
+  await assert.rejects(stories(b, new Request(coverUrl), token), /หมดอายุ/);
   assert.deepEqual(await (await d1Blobs()).list("stories/"), []);
 });
