@@ -214,6 +214,9 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
       <label>
         ลิงก์ของปุ่ม (https://)
         <input
+          inputMode={phone ? "url" : undefined}
+          autoCapitalize={phone ? "none" : undefined}
+          autoCorrect={phone ? "off" : undefined}
           value={draft.cta_url}
           onChange={(e) => { set("cta_url", e.target.value); if (!phone) setWithLink(!!e.target.value.trim()); }}
           maxLength={300}
@@ -356,6 +359,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
                   <Link2 size={18} /> เพิ่มปุ่มพร้อมลิงก์ <span />
                 </button>
               )}
+              {phone && <small className="ad-link-hint">แตะโฆษณาเพื่อเปิดโปรไฟล์บริษัท เพิ่มปุ่มเพื่อพาลูกค้าไปยังเว็บไซต์หรือ LINE ได้อีกทาง</small>}
               {phone && withLink && linkFields}
               {studio.posts.length > 0 && (
                 <label>
