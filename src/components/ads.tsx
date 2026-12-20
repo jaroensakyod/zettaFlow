@@ -58,7 +58,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
   const [phone, setPhone] = useState(false);
   const [step, setStep] = useState(0);
   const [withLink, setWithLink] = useState(false);
-  const [placements, setPlacements] = useState<AdSlot[]>([...adSlots]);
+  const [placements, setPlacements] = useState<AdSlot[]>(["dashboard"]);
   const [sampleSlot, setSampleSlot] = useState<AdSlot>("dashboard");
   const shownSlot = placements.includes(sampleSlot) ? sampleSlot : placements[0];
   const [peek, setPeek] = useState(false);
@@ -123,7 +123,9 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
   }, [load]);
   const set = <K extends keyof typeof draft>(k: K, v: (typeof draft)[K]) => setDraft((d) => ({ ...d, [k]: v }));
   const chosen = studio?.packages.find((p) => p.id === pkg);
-  const enough = !!chosen && (studio?.balance ?? 0) >= chosen.coins;
+  const count = phone ? placements.length : 1;
+  const total = (chosen?.coins ?? 0) * count;
+  const enough = !!chosen && count > 0 && (studio?.balance ?? 0) >= total;
   const content = phone && !withLink ? { ...draft, cta_label: "", cta_url: "" } : draft;
   const preview: FeedAd = {
     id: "preview",
@@ -163,7 +165,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
   }
 
   async function submitAd() {
-    if (!placements.length || submitting.current || preparing || !owner || !chosen || !enough || !draft.title.trim()) return;
+    if (!count || submitting.current || preparing || !owner || !chosen || !enough || !draft.title.trim()) return;
     submitting.current = true;
     setConfirming(false);
     setBusy(true);
@@ -172,14 +174,18 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
       if (media) {
         const form = new FormData();
         for (const [name, value] of Object.entries(content)) form.append(name, value);
-        placements.forEach(slot => form.append("placements", slot));
+        if (phone) placements.forEach(slot => form.append("placements", slot));
+        if (phone) form.append("quotedCoins", String(total));
         form.append("package", pkg);
         form.append("media", media.file);
         const result = await fetch("/api/ads", { method: "POST", body: form });
         if (!result.ok) throw Error((await result.json().catch(() => null))?.error || "อัปโหลดไม่สำเร็จ กรุณาลองอีกครั้ง");
         setMedia(undefined);
       } else {
-        await api("/ads", { method: "POST", body: { ...content, placements, post_id: draft.post_id || null, package: pkg } });
+        await api("/ads", { method: "POST", body: { ...content, ...(phone ? { placements, quotedCoins: total } : {}), post_id: draft.post_id || null, package: pkg } });
+      }
+      if (phone && placements.includes("dashboard")) {
+        try { localStorage.removeItem("ef_hello_ad_snooze"); } catch {}
       }
       setMediaError("");
       notify("ลงโฆษณาแล้ว ระบบจะหมุนเวียนให้บริษัทอื่นเห็นในพื้นที่ที่เลือก");
@@ -380,7 +386,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
             <>
               {phone && <fieldset className="ad-slot-picker">
                 <legend>พื้นที่แสดงโฆษณา</legend>
-                <p>เลือกได้หลายจุด จ่ายครั้งเดียวตามแพ็กเกจ</p>
+                <p>คิดราคาแยกตามพื้นที่ เลือกแล้ว {count} พื้นที่</p>
                 {adSlots.map(slot => {
                   const Icon = { dashboard: LayoutDashboard, feed: Newspaper, sidebar: PanelRight }[slot];
                   const selected = placements.includes(slot);
@@ -389,7 +395,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
                     setError("");
                   }}>
                     <Icon size={20}/>
-                    <span>{slotNames[slot]}<small>{{dashboard:"การ์ดด้านบนของหน้าภาพรวม",feed:"แทรกระหว่างโพสต์ของบริษัท",sidebar:"เมนู ✨ โอกาสและบริษัทแนะนำ"}[slot]}</small></span>
+                    <span>{slotNames[slot]}<small>{{dashboard:"การ์ดข้างนาฬิกาในหน้าภาพรวม",feed:"แทรกระหว่างโพสต์ของบริษัท",sidebar:"เมนู ✨ โอกาสและบริษัทแนะนำ"}[slot]}</small></span>
                     <i>{selected && <Check size={15}/>}</i>
                   </button>;
                 })}
@@ -425,9 +431,9 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
                     <input type="radio" name="package" checked={pkg === p.id} onChange={() => setPkg(p.id)} />
                     <b>{p.name}</b>
                     <span>
-                      <Coins size={14} /> {p.coins} เหรียญ
+                      <Coins size={14} /> {p.coins * count} เหรียญ
                     </span>
-                    <small>≈ {Math.round(p.coins / p.days)} เหรียญ/วัน</small>
+                    <small>{phone ? `${p.coins} เหรียญ × ${count} พื้นที่` : `≈ ${Math.round(p.coins / p.days)} เหรียญ/วัน`}</small>
                   </label>
                 ))}
               </div>
@@ -463,13 +469,13 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
                   <dd>{chosen?.name}</dd>
                 </div>
                 <div>
-                  <dt>ค่าโฆษณา</dt>
-                  <dd>{chosen?.coins.toLocaleString("th-TH")} เหรียญ</dd>
+                  <dt>ค่าโฆษณา ({chosen?.coins} × {count} พื้นที่)</dt>
+                  <dd>{total.toLocaleString("th-TH")} เหรียญ</dd>
                 </div>
                 {chosen && (
                   <div>
                     <dt>{enough ? "คงเหลือหลังซื้อ" : "ขาดอีก"}</dt>
-                    <dd>{Math.abs(studio.balance - chosen.coins).toLocaleString("th-TH")} เหรียญ</dd>
+                    <dd>{Math.abs(studio.balance - total).toLocaleString("th-TH")} เหรียญ</dd>
                   </div>
                 )}
               </dl>
@@ -498,7 +504,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
               </button>
             ) : (
               <button type="submit" className="primary full" disabled={busy || preparing || !draft.title.trim()} aria-live="polite">
-                {busy ? (media ? "กำลังอัปโหลด…" : "กำลังลงโฆษณา…") : <><Plus size={15} /> {phone ? "ลงโฆษณา" : `ลงโฆษณา ${chosen?.name}`} · {chosen?.coins} เหรียญ</>}
+                {busy ? (media ? "กำลังอัปโหลด…" : "กำลังลงโฆษณา…") : <><Plus size={15} /> {phone ? "ลงโฆษณา" : `ลงโฆษณา ${chosen?.name}`} · {total} เหรียญ</>}
               </button>
             )}
           </div>
@@ -522,11 +528,11 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
           <strong>{draft.title}</strong>
           <p>แสดง {chosen.name} · {slotSummary(placements)}</p>
           <div className="ad-charge">
-            <Coins size={20} /> ใช้ {chosen.coins} เหรียญ
-            <small>หลังยืนยันจะเหลือ {(studio.balance - chosen.coins).toLocaleString("th-TH")} เหรียญ</small>
+            <Coins size={20} /> ใช้ {total} เหรียญ
+            <small>หลังยืนยันจะเหลือ {(studio.balance - total).toLocaleString("th-TH")} เหรียญ</small>
           </div>
           <button type="button" className="primary full" disabled={busy} onClick={submitAd}>
-            ยืนยันและใช้ {chosen.coins} เหรียญ
+            ยืนยันและใช้ {total} เหรียญ
           </button>
           <button type="button" className="ad-cancel" onClick={() => setConfirming(false)}>ยกเลิก</button>
         </Modal>

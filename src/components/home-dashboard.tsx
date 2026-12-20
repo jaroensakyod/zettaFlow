@@ -5,7 +5,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  Megaphone,
   CalendarDays,
   CalendarOff,
   Check,
@@ -266,16 +265,12 @@ export function HomeDashboard({
     };
   }, [side]);
   const pendingApprovals = sample ? demo.extra.work.filter((w) => w.group === "approve" && w.status === "pending").length : extra?.counts.approve || 0;
-  const advertise = <button className="ad-home-link" onClick={() => navigate("ads")}>
-    <Megaphone size={17}/> ลงโฆษณา · เลือกพื้นที่แสดง
-  </button>;
   if (personal)
     return (
       <div className="hd hd-personal">
         {error && <p className="form-error">{error}</p>}
-        {advertise}
         <div className="hd-top">
-          <ProfileCard ctx={ctx} me={me} today={today} notify={notify} ad={<HelloAd demo={!!ctx.demo} />} />
+          <ProfileCard ctx={ctx} me={me} today={today} notify={notify} ad={<HelloAd key={ctx.company.id} ctx={ctx} />} />
           <MyNumbers ctx={ctx} me={me} extra={extra} threads={threads} today={today} navigate={navigate} />
         </div>
         <div className="hd-mid">
@@ -332,13 +327,12 @@ export function HomeDashboard({
         </div>
       )}
       {error && !sample && <p className="form-error">{error}</p>}
-      {advertise}
       <div className="hd-top">
         <Hello
           name={firstName}
           today={today}
           avatar={sample ? null : extra?.avatar || null}
-          ad={<HelloAd demo={!!ctx.demo} />}
+          ad={<HelloAd key={ctx.company.id} ctx={ctx} />}
           action={
             ctx.demo && <button className={"hd-sample-toggle" + (sample ? " on" : "")} aria-pressed={sample} onClick={() => setSampleMode(sample ? "off" : "on")}>
               {sample ? <EyeOff size={14} /> : <Eye size={14} />}

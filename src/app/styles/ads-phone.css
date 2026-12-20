@@ -189,9 +189,7 @@
   .ad-library .ad-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 
-.ad-home-link { display: none; }
 @media (max-width: 640px) {
-  .hd .ad-home-link { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px; min-height: 44px; border-radius: 14px; border: 1px solid #ddd2fc; background: linear-gradient(110deg,#f1ebff,#fcfbff); color: #5933bd; font-size: 14px; font-weight: 700; }
   .hd .hd-top > .hd-hello:has(.phone-paid-ad) { display: block; height: auto; min-width: 0; background: transparent; }
   .hd-top .hd-hello-ads.phone-paid-ad { position: relative; width: 100%; color: var(--th-ink,#211932); }
   .phone-paid-ad .li-ad { grid-template-columns: minmax(0,1fr); overflow-wrap: anywhere; text-align: left; }
@@ -274,8 +272,14 @@
   .ad-strip .ad-banner { margin-bottom: 0; }
   .ad-strip-nav { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 4px; font-size: 12px; color: var(--th-muted,#6e647e); }
   .ad-strip-nav button { width: 42px; height: 40px; display: grid; place-items: center; border-radius: 14px; background: var(--th-surface,white); color: #6031ca; }
-  .phone-paid-ad .ad-banner-head { padding-right: 46px; }
-  .hd-top:has(.phone-paid-ad) > .hd-hello { grid-column: 1 / -1; }
-  .hd-top:has(.phone-paid-ad) .hd-clockcard { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-around; }
+  .phone-paid-ad .ad-banner-head { padding: 0 40px 0 7px; gap: 4px; }
+  .phone-paid-ad .ad-info { font-size: 0; gap: 0; width: 28px; justify-content: center; }
+  .phone-paid-ad .li-ad-who small { display: none; }
+  .phone-paid-ad .li-ad-who span::after { content: "ผู้สนับสนุน"; display: block; font-size: 10px; color: var(--banner-color); }
+  .phone-paid-ad .ad-banner-foot { padding: 0 8px; gap: 4px; }
+  .phone-paid-ad .ad-banner-foot .li-ad-cta { padding: 6px; font-size: 12px; }
+  .phone-paid-ad .ad-banner-foot .li-ad-cta svg { display: none; }
+  .phone-paid-ad .ad-banner-text { font-size: 13px; }
+  .phone-paid-ad .li-ad.ad-banner { margin: 0; }
   .ad-picker > .ad-visual, .ad-library .ad-visual { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; max-height: none; }
 }

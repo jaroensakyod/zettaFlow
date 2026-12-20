@@ -16,8 +16,13 @@ export async function buyFeedAd(t: Tenant, packageId: string, ad: Row): Promise<
   const raw = txt(ad, "post_id");
   const post = raw === null || raw === "" ? null : toUuid(raw);
   if (post !== null && !(await t.selectInternal("company_posts", { where: { id: post, archived_at: null }, limit: 1 })).length) fail("เลือกได้เฉพาะโพสต์ของบริษัทตัวเอง", 403);
+  // Desktop uses the original fixed package. Explicit placement selections are billed individually.
+  const count = Array.isArray(ad.placements) ? ad.placements.length : 1;
+  if (!count) fail("เลือกพื้นที่โฆษณาอย่างน้อย 1 จุด");
+  const coins = pk!.coins * count;
+  if (ad.quotedCoins !== undefined && ad.quotedCoins !== coins) fail("ราคาเปลี่ยนแล้ว กรุณาโหลดหน้าใหม่และตรวจสอบยอดอีกครั้ง");
   const [w] = await t.selectInternal<{ company_id: string; balance: number }>("coin_wallets");
-  if ((w?.balance ?? 0) < pk!.coins) fail(`เหรียญไม่พอ ต้องใช้ ${pk!.coins} เหรียญ กรุณาเติมเหรียญ`);
+  if ((w?.balance ?? 0) < coins) fail(`เหรียญไม่พอ ต้องใช้ ${coins} เหรียญ กรุณาเติมเหรียญ`);
   const id = randomUUID(),
     now = iso();
   try {
@@ -34,15 +39,15 @@ export async function buyFeedAd(t: Tenant, packageId: string, ad: Row): Promise<
         tone: txt(ad, "tone") || "violet",
         target_industry: trimSp(txt(ad, "target_industry")) ?? "",
         package_id: pk!.id,
-        coins: pk!.coins,
+        coins,
         status: "active",
         starts_at: now,
         ends_at: addDays(now, pk!.days),
         created_by: t.viewer.userId,
         created_at: now,
       }),
-      ...spend(t, w!, pk!.coins, now),
-      t.insertStmt("coin_ledger", { delta: -pk!.coins, reason: "ad", ref: id, created_by: t.viewer.userId, created_at: now }),
+      ...spend(t, w!, coins, now),
+      t.insertStmt("coin_ledger", { delta: -coins, reason: "ad", ref: id, created_by: t.viewer.userId, created_at: now }),
       t.insertStmt("audit_events", { actor: t.viewer.userId, action: "feed_ad_bought", target: id }),
     ]);
   } catch (e) {

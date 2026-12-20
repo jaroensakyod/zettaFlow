@@ -3,7 +3,8 @@
 // with coins, then EliteFlow's feed promotions). The user can close it; it comes back 15 minutes later.
 import { useEffect, useState } from "react";
 import { ArrowRight, Megaphone, X } from "lucide-react";
-import type { FeedAd } from "@/lib/ads";
+import type { Context } from "@/lib/types";
+import type { FeedAd, MyAd } from "@/lib/ads";
 import type { Promo } from "@/lib/engage";
 import { AdCard } from "./ad-card";
 import { api } from "./shared";
@@ -34,7 +35,9 @@ const initials = (name: string) => name.replace(/^(บริษัท|หจก\
 const CACHE_KEY = "ef_dashboard_promos";
 const compact = () => typeof window !== "undefined" && window.matchMedia("(max-width: 1024px)").matches;
 
-export function HelloAd({ demo }: { demo: boolean }) {
+export function HelloAd({ ctx }: { ctx: Context }) {
+  const demo = !!ctx.demo;
+  const { id, name, profile } = ctx.company;
   const [phone, setPhone] = useState(false);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 640px)");
@@ -61,15 +64,22 @@ export function HelloAd({ demo }: { demo: boolean }) {
       if (Array.isArray(cached) && cached.length && compact()) setAds(cached);
     } catch {}
     Promise.all([
+      phone ? api("/ads").then(({ ads }: { ads: MyAd[] }) => {
+        const now = Date.now();
+        return ads.filter(a => a.status === "active" && Date.parse(a.starts_at) <= now &&
+          Date.parse(a.ends_at) > now && (!a.placements || a.placements.includes("dashboard")))
+          .map(a => ({ ...a, company_id: id, company: name, has_logo: !!profile.logo, industry: String(profile.industry || "") }));
+      }).catch(() => []) : [],
       api("/ads/live?placement=dashboard").catch(() => [] as FeedAd[]),
       fetch("/api/public-content", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : { promos: [] }))
         .then((d: { promos?: Promo[] }) => (d.promos || []).filter((x) => x.placement === "feed" || x.placement === "both"))
         .catch(() => [] as Promo[]),
-    ]).then(([bought, promos]: [FeedAd[], Promo[]]) => {
+    ]).then(([own, bought, promos]: [FeedAd[], FeedAd[], Promo[]]) => {
       if (!live) return;
       const all = [...bought, ...promos.map((x) => ({ id: x.id, title: x.title, body: x.body, cta_label: x.cta_label, cta_url: x.cta_url, tone: x.tone }))];
-      const next = all.length ? all : houseAds;
+      const next = phone && (own.length || bought.length) ? [...own, ...bought] : all.length ? all : houseAds;
+      setI(0);
       setAds(next);
       try {
         localStorage.setItem(CACHE_KEY, JSON.stringify(next.filter(a => !("company_id" in a))));
@@ -78,7 +88,7 @@ export function HelloAd({ demo }: { demo: boolean }) {
     return () => {
       live = false;
     };
-  }, [demo]);
+  }, [demo, phone, id, name, profile.logo, profile.industry]);
   // Pop up after a moment, or once the 15-minute snooze is over.
   useEffect(() => {
     if (!ads.length || open) return;
@@ -117,7 +127,7 @@ export function HelloAd({ demo }: { demo: boolean }) {
   };
   if (phone && ad.company_id && !demo) return (
     <div className="hd-hello-ads phone-paid-ad">
-      <AdCard ad={ad} key={ad.id} track />
+      <AdCard ad={ad} key={ad.id} track={ad.company_id !== id} />
       <button className="hd-hello-ad-x" onClick={close} aria-label="ปิดโฆษณา 15 นาที"><X size={16}/></button>
     </div>
   );

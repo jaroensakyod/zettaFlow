@@ -47,6 +47,7 @@ export type MyAd = FeedAd & {
 };
 
 const adInput = z.object({
+  quotedCoins: z.coerce.number().int().nonnegative().optional(),
   placements: z.array(z.enum(adSlots)).min(1, "เลือกพื้นที่โฆษณาอย่างน้อย 1 จุด").max(adSlots.length)
     .refine(s => new Set(s).size === s.length, "เลือกพื้นที่ซ้ำ").optional(),
   title: z.string().trim().min(1, "ใส่หัวข้อโฆษณา").max(120),
@@ -89,6 +90,9 @@ export async function buyAd(ctx: Context, input: unknown, file?: File) {
   requireOwner(ctx);
   assert(!ctx.demo, "ระบบตัวอย่างซื้อโฆษณาไม่ได้ สมัครใช้งานจริงก่อน", 403);
   const { package: pkg, ...ad } = adInput.extend({ package: z.enum(["d3", "d7", "d30"]) }).parse(input);
+  if ((ad.placements?.length ?? 0) > 1) {
+    assert(d1Enabled() && ad.quotedCoins !== undefined, "กรุณาโหลดหน้าใหม่และยืนยันราคาตามจำนวนพื้นที่");
+  }
   assert(!ad.cta_label || ad.cta_url, "ใส่ลิงก์ของปุ่มด้วย");
   const sb = await supabaseServer();
   let key: string | undefined;
