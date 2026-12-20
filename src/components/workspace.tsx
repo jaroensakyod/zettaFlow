@@ -543,13 +543,13 @@ function WorkspaceView({ initialView = "feed", product = "elite" }: WorkspacePro
     lastPointer = useRef("");
   useEffect(() => () => clearTimeout(menuTimer.current), []);
   const menuHoverOpen = (e: ReactPointerEvent) => {
-    if (e.pointerType !== "mouse") return;
+    if (e.pointerType !== "mouse" || window.matchMedia("(max-width: 640px)").matches) return;
     clearTimeout(menuTimer.current);
     setMenuClosing(false);
     setMenu(true);
   };
   const menuHoverClose = (e: ReactPointerEvent) => {
-    if (e.pointerType !== "mouse") return;
+    if (e.pointerType !== "mouse" || window.matchMedia("(max-width: 640px)").matches) return;
     clearTimeout(menuTimer.current);
     menuTimer.current = setTimeout(() => {
       setMenuClosing(true);
@@ -826,6 +826,7 @@ function WorkspaceView({ initialView = "feed", product = "elite" }: WorkspacePro
               locked={locked}
               unlockAll={!!data.unlockAll}
               navigate={navigate}
+              onClose={() => setMenu(false)}
               closing={menuClosing}
               onPointerEnter={menuHoverOpen}
               onPointerLeave={menuHoverClose}

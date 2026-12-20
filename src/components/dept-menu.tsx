@@ -2,7 +2,7 @@
 // แผนก mega menu: colour-coded department cards with 6 shortcuts each, a search box, and a tools row.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type PointerEventHandler } from "react";
 import {
-  AppWindow, ArrowLeftRight, Award, BadgePercent, BookOpen, Building2, Calculator, CalendarClock, CalendarDays,
+  ArrowLeft, ChevronRight, X, AppWindow, ArrowLeftRight, Award, BadgePercent, BookOpen, Building2, Calculator, CalendarClock, CalendarDays,
   CalendarOff, Car, ChartNoAxesCombined, ChevronDown, ClipboardCheck, Clock, CreditCard, Files, FileText, Gauge,
   Gavel, Landmark, ListTodo, MapPin, Megaphone, MessageCircle, Monitor, Package, PackageMinus, PackagePlus, Receipt,
   ReceiptText, Scale, Search, ShieldAlert, ShieldCheck, ShoppingCart, Target, Truck, UserPlus, UserRound, Users,
@@ -10,7 +10,7 @@ import {
   ChartColumn, Settings, TrendingUp, Store, Lock, ClipboardList, FolderKanban, Images, PackageX, Smile, Telescope, Handshake,
   Database, Headset, Palette, Briefcase, type LucideIcon,
 } from "lucide-react";
-import { departmentMenu, baseView } from "@/lib/departments";
+import { departmentMenu, baseView, type DepartmentMenu } from "@/lib/departments";
 import { subscriptionActive, type Subscription } from "@/lib/billing";
 import { api } from "./shared";
 
@@ -49,6 +49,7 @@ export function DepartmentMegaMenu({
   locked: noAccess = () => false,
   unlockAll = false,
   navigate,
+  onClose,
   closing = false,
   onPointerEnter,
   onPointerLeave,
@@ -58,6 +59,7 @@ export function DepartmentMegaMenu({
   /** No ดู / ใช้งาน on this page (สิทธิ์การใช้งาน): listed with a lock, opens the lock screen. */
   locked?: (key: string) => boolean;
   navigate: (view: string) => void;
+  onClose: () => void;
   closing?: boolean;
   /** Platform admins and the EliteFlow company account: no department is locked. */
   unlockAll?: boolean;
@@ -65,6 +67,13 @@ export function DepartmentMegaMenu({
   onPointerLeave?: PointerEventHandler;
 }) {
   const [query, setQuery] = useState("");
+  const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 640px)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 640px)");
+    const sync = () => setPhone(media.matches);
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
   // Each department is its own dropdown: one open at a time; a search opens every match.
   const [openId, setOpenId] = useState("");
   // A mouse opens a card just by pointing at it (touch still taps); a short delay lets the pointer cross gaps.
@@ -110,6 +119,8 @@ export function DepartmentMegaMenu({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [q, visible, paid, owned, unlockAll],
   );
+  if (phone) return <PhoneDepartments cards={cards} locked={locked} noAccess={noAccess} view={view}
+    query={query} setQuery={setQuery} navigate={navigate} close={onClose} />;
   return (
     <div
       className={"dept-menu" + (q ? " searching" : "") + (closing ? " closing" : "")}
@@ -200,4 +211,92 @@ export function DepartmentMegaMenu({
 
     </div>
   );
+}
+
+const shortName: Record<string, string> = {
+  accounting: "บัญชี", admin: "งานทั่วไป", event: "อีเวนต์", hr: "บุคคล", warehouse: "คลังสินค้า",
+};
+const colors: Record<string, string> = {
+  violet: "#7145e5", pink: "#dd3479", blue: "#2979de", green: "#119268", amber: "#e28b0b",
+  purple: "#9b47d9", orange: "#e36221", indigo: "#5458ca", slate: "#596984", teal: "#058e90",
+  cyan: "#0285be", rose: "#e44062", sky: "#346bea", emerald: "#099974", lime: "#75991f",
+};
+
+function PhoneDepartments({ cards, locked, noAccess, view, query, setQuery, navigate, close }: {
+  cards: DepartmentMenu[]; locked: (id: string) => boolean; noAccess: (view: string) => boolean;
+  view: string; query: string; setQuery: (s: string) => void; navigate: (v: string) => void; close: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [selected, setSelected] = useState("");
+  const current = cards.find(d => d.id === selected);
+  const searching = !!query.trim();
+  const style = (d: DepartmentMenu) => ({ "--dept-color": colors[d.tone] || colors.violet } as CSSProperties);
+
+  useEffect(() => {
+    const node = dialog.current!;
+    node.showModal();
+    return () => node.close();
+  }, []);
+  useEffect(() => {
+    if (panel.current) panel.current.scrollTop = 0;
+  }, [selected, query]);
+
+  function go(d: DepartmentMenu, target: string) {
+    if (locked(d.id)) return navigate(unlockView(d.id));
+    rememberDept(d.id);
+    navigate(target);
+  }
+  function details(d: DepartmentMenu) {
+    const lock = locked(d.id);
+    return <section key={d.id} style={style(d)} className="dp-detail">
+      <button className="dp-overview" onClick={() => go(d, d.overview)}>
+        <span className="dp-icon"><MenuIcon name={d.icon} size={23}/></span>
+        <span><b>{d.title}</b><small>{lock ? lockText(d.id) : "เปิดหน้าหลักแผนก"}</small></span>
+        {lock ? <Lock size={17}/> : <ChevronRight size={20}/>}
+      </button>
+      {!lock && <div className="dp-links">
+        {d.items.map(item => <button key={item.label} onClick={() => go(d, item.view)}
+          aria-current={baseView(item.view) === view ? "page" : undefined}>
+          <MenuIcon name={item.icon} size={18}/><span>{item.label}</span>
+          {noAccess(baseView(item.view)) && <Lock size={13} aria-label="ล็อก"/>}
+        </button>)}
+      </div>}
+    </section>;
+  }
+  return <dialog ref={dialog} className="dp-sheet" aria-labelledby="dp-heading" onCancel={close}
+    onClick={e => { if (e.target === e.currentTarget) close(); }}>
+    <div className="dp-inner">
+      <div className="dp-head">
+        {current && <button aria-label="กลับไปแผนกทั้งหมด" onClick={() => setSelected("")}><ArrowLeft size={20}/></button>}
+        <h2 id="dp-heading">{current ? "เมนูแผนก" : "แผนกของฉัน"}</h2>
+        {!current && <span>{cards.length}</span>}
+        <button aria-label="ปิดเมนูแผนก" onClick={close}><X size={19}/></button>
+      </div>
+      {!current && <div className="dp-search">
+        <Search size={18}/>
+        <input ref={search} placeholder="ค้นหาแผนกหรือเมนู" aria-label="ค้นหาเมนู" value={query}
+          onChange={e => setQuery(e.target.value)} enterKeyHint="search"
+          onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }}/>
+        {query && <button aria-label="ล้างคำค้น" onClick={() => { setQuery(""); search.current?.focus(); }}><X size={17}/></button>}
+      </div>}
+      <div ref={panel} className="dp-panel">
+        {current ? details(current) : !cards.length ? <p className="dp-empty" role="status">ไม่พบเมนูที่ค้นหา</p>
+          : searching ? cards.map(details) : <div className="dp-grid">
+            {cards.map(d => {
+              const lock = locked(d.id);
+              return <button key={d.id} style={style(d)} className="dp-tile" aria-label={lock ? "ปลดล็อก" + d.title : d.title}
+                onClick={() => lock ? navigate(unlockView(d.id)) : setSelected(d.id)}>
+                <span className="dp-icon">
+                  <MenuIcon name={d.icon} size={24}/>
+                  {lock && <i><Lock size={11} strokeWidth={2.6}/></i>}
+                </span>
+                <span>{shortName[d.id] || d.title}</span>
+              </button>;
+            })}
+          </div>}
+      </div>
+    </div>
+  </dialog>;
 }
