@@ -49,7 +49,7 @@ export function MyMobileAds({ ads, ctx, onToggle, onCompose }: {
       <div className="ad-location">
         <strong><Sparkles size={17}/> พื้นที่แสดงโฆษณา</strong>
         <p>โฆษณาหมุนเวียนให้บริษัทอื่นเห็นในพื้นที่ที่เลือกไว้ในแต่ละรายการ</p>
-        <p>หากเลือกแถบขวา แตะ ✨ ที่หน้าเครือข่ายธุรกิจเพื่อดูตัวอย่างของคุณ</p>
+        <p>หากเลือกแถบขวา แตะ ✨ ที่หน้าเครือข่ายธุรกิจเพื่อดูแถบโฆษณา</p>
       </div>
       {!ads.length ? <p>ยังไม่มีโฆษณา เมื่อสร้างแล้วจะเห็นรูปและสถานะที่นี่</p> : <>
         <div className="ad-filters" role="group" aria-label="กรองตามสถานะ">
@@ -92,7 +92,7 @@ export function MyMobileAds({ ads, ctx, onToggle, onCompose }: {
             );
           })}
         </ul>
-        <small>ยอดดูและคลิกนับอย่างละ 1 ครั้งต่อบริษัทต่อวัน การดูตัวอย่างไม่นับรวม</small>
+        <small>ยอดดูและคลิกนับอย่างละ 1 ครั้งต่อบริษัทต่อวัน ไม่นับการดูและคลิกของบริษัทคุณเอง</small>
       </>}
       {preview && <Modal className="ad-live-preview" title="ตัวอย่างโฆษณา" onClose={() => setPreview(undefined)}>
         <AdCard preview ad={{ ...preview, company: ctx.company.name, company_id: ctx.company.id,

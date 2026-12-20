@@ -91,9 +91,8 @@ export function AdPicker({ media, pending, error, onSelect }: {
         <div><strong>เพิ่มรูปภาพหรือวิดีโอ</strong><small>วิดีโอไม่เกิน 5 วินาที · 1 ไฟล์ สูงสุด 20 MB</small></div>
       </button>}
       <div className="ad-sizing">
-        <strong>ขนาดแนะนำสำหรับรูปและวิดีโอ</strong>
-        <span>แนวตั้ง 4:5 · 1080 × 1350 พิกเซล</span>
-        <span>จัตุรัส 1:1 · 1080 × 1080 พิกเซล</span>
+        <strong>กรอบโฆษณาแนวนอน 16:9</strong>
+        <span>แนะนำรูปและวิดีโอ 1280 × 720 พิกเซล</span>
         <small>ขนาดอื่นก็แสดงครบ ไม่ตัดภาพ แต่อาจมีขอบว่าง</small>
       </div>
       {pending && <small role="status">กำลังเตรียมตัวอย่าง…</small>}

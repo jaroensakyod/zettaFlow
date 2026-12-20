@@ -93,7 +93,9 @@ export function HelloAd({ demo }: { demo: boolean }) {
   }, [ads.length, open]);
   useEffect(() => {
     if (!open || ads.length < 2) return;
-    const t = setInterval(() => setI((n) => (n + 1) % ads.length), ROTATE_MS);
+    const t = setInterval(() => {
+      if (!document.querySelector("dialog.ad-full[open]")) setI((n) => (n + 1) % ads.length);
+    }, ROTATE_MS);
     return () => clearInterval(t);
   }, [open, ads.length]);
   const ad = ads[i % Math.max(ads.length, 1)];
