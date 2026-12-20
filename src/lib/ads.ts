@@ -145,11 +145,15 @@ export async function adMediaResponse(ctx: Context, id: string, range: string | 
     [z.uuid().parse(id), ctx.company.id, now, now],
   );
   assert(row?.media_key?.startsWith(`ads/${row.company_id}/`) && !row.media_key.includes(".."), "ไม่พบไฟล์", 404);
+  return streamMedia(row.media_key, range);
+}
+
+export async function streamMedia(key: string, range: string | null, cache = "private, max-age=60") {
   const store = await d1Blobs();
-  const info = await store.head(row.media_key);
+  const info = await store.head(key);
   assert(info, "ไม่พบไฟล์", 404);
   const headers = new Headers({
-    "Content-Type": info.contentType, "Cache-Control": "private, max-age=60",
+    "Content-Type": info.contentType, "Cache-Control": cache,
     "X-Content-Type-Options": "nosniff", "Accept-Ranges": "bytes",
   });
   // Safari probes video with a two-byte request before starting inline playback.
@@ -158,7 +162,7 @@ export async function adMediaResponse(ctx: Context, id: string, range: string | 
   const end = part?.[1] && part[2] ? Math.min(info.size - 1, Number(part[2])) : info.size - 1;
   if (start > end) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${info.size}` } });
   if (part) headers.set("Content-Range", `bytes ${start}-${end}/${info.size}`);
-  const hit = await store.get(row.media_key, part ? { offset: start, length: end - start + 1 } : undefined);
+  const hit = await store.get(key, part ? { offset: start, length: end - start + 1 } : undefined);
   assert(hit, "ไม่พบไฟล์", 404);
   headers.set("Content-Length", String(hit.bytes.byteLength));
   return new Response(hit.bytes as BodyInit, { status: part ? 206 : 200, headers });

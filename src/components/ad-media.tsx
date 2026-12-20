@@ -2,11 +2,11 @@
 
 import { ImagePlus, RefreshCw, Trash2, Video } from "lucide-react";
 import { useRef } from "react";
-import { adDurationError, maxAdBytes, maxAdSeconds, type AdMedia } from "@/lib/ad-media";
+import { durationError, maxAdBytes, maxAdSeconds, type AdMedia } from "@/lib/ad-media";
 
 export type Attachment = AdMedia & { file: File; width: number; height: number; duration?: number };
 
-function readVideo(url: string) {
+function readVideo(url: string, limit: number) {
   return new Promise<{duration: number; width: number; height: number}>((resolve, reject) => {
     const player = document.createElement("video");
     const fail = () => reject(Error("เล่นวิดีโอนี้ไม่ได้ ลองใช้ไฟล์ MP4 หรือ MOV อื่น"));
@@ -16,7 +16,7 @@ function readVideo(url: string) {
     player.onloadedmetadata = () => {
       clearTimeout(timeout);
       if (!player.videoWidth || !Number.isFinite(player.duration) || player.duration <= 0) return fail();
-      if (player.duration > maxAdSeconds) return reject(Error(adDurationError));
+      if (player.duration > limit) return reject(Error(durationError(limit)));
       resolve({ duration: player.duration, width: player.videoWidth, height: player.videoHeight });
     };
     player.onerror = () => { clearTimeout(timeout); fail(); };
@@ -24,12 +24,12 @@ function readVideo(url: string) {
   });
 }
 
-export async function prepareAttachment(file: File): Promise<Attachment> {
+export async function prepareAttachment(file: File, limit = maxAdSeconds): Promise<Attachment> {
   if (!file.size || file.size > maxAdBytes) throw Error("กรุณาเลือกไฟล์ขนาดไม่เกิน 20 MB");
   if (["video/mp4", "video/quicktime"].includes(file.type)) {
     const url = URL.createObjectURL(file);
     try {
-      return { file, url, video: true, ...await readVideo(url) };
+      return { file, url, video: true, ...await readVideo(url, limit) };
     } catch (error) {
       URL.revokeObjectURL(url);
       throw error;

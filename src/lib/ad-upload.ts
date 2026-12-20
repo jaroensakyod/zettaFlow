@@ -1,5 +1,5 @@
 import { assert } from "./domain";
-import { adDurationError, maxAdBytes, maxAdSeconds } from "./ad-media";
+import { durationError, maxAdBytes, maxAdSeconds } from "./ad-media";
 
 const invalid = "อ่านวิดีโอไม่ได้ กรุณาใช้ไฟล์ MP4 หรือ MOV ที่เล่นได้";
 type Box = { type: string; data: DataView };
@@ -32,29 +32,29 @@ function one(list: Box[], type: string) {
   assert(found.length === 1, invalid);
   return found[0].data;
 }
-function checkDuration(duration: number, scale: number) {
+function checkDuration(duration: number, scale: number, limit: number) {
   assert(duration > 0 && scale > 0, invalid);
-  assert(duration <= scale * maxAdSeconds, adDurationError);
+  assert(duration <= scale * limit, durationError(limit));
 }
-function checkHeader(header: DataView) {
+function checkHeader(header: DataView, limit: number) {
   assert(header.byteLength >= 20 && header.getUint8(0) <= 1, invalid);
   const wide = header.getUint8(0) === 1;
   assert(!wide || header.byteLength >= 32, invalid);
   const scale = header.getUint32(wide ? 20 : 12);
-  checkDuration(wide ? Number(header.getBigUint64(24)) : header.getUint32(16), scale);
+  checkDuration(wide ? Number(header.getBigUint64(24)) : header.getUint32(16), scale, limit);
   return scale;
 }
-export function checkAdMovie(view: DataView) {
+export function checkAdMovie(view: DataView, limit = maxAdSeconds) {
   const file = boxes(view);
   assert(file.some(b => b.type === "mdat" && b.data.byteLength) && !file.some(b => b.type === "moof"), invalid);
   const movie = boxes(one(file, "moov"));
-  checkHeader(one(movie, "mvhd"));
+  checkHeader(one(movie, "mvhd"), limit);
   let video = false;
   for (const track of movie.filter(b => b.type === "trak")) {
     const media = boxes(one(boxes(track.data), "mdia"));
     if (code(one(media, "hdlr"), 8) !== "vide") continue;
     video = true;
-    const scale = checkHeader(one(media, "mdhd"));
+    const scale = checkHeader(one(media, "mdhd"), limit);
     const table = boxes(one(boxes(one(media, "minf")), "stbl"));
     const times = one(table, "stts");
     assert(times.byteLength >= 8, invalid);
@@ -62,19 +62,19 @@ export function checkAdMovie(view: DataView) {
     assert(count <= 10000 && times.byteLength === 8 + count * 8, invalid);
     let ticks = 0;
     for (let i = 0; i < count; i++) ticks += times.getUint32(8 + i * 8) * times.getUint32(12 + i * 8);
-    checkDuration(ticks, scale);
+    checkDuration(ticks, scale, limit);
   }
   assert(video, invalid);
 }
 
-export async function validateAdFile(file: File) {
+export async function validateAdFile(file: File, limit = maxAdSeconds) {
   assert(file.size && file.size <= maxAdBytes, "กรุณาเลือกไฟล์ขนาดไม่เกิน 20 MB", 413);
   const buffer = await file.arrayBuffer();
   const bytes = new Uint8Array(buffer);
   const view = new DataView(buffer);
   const mime = file.type;
   if (mime === "video/mp4" || mime === "video/quicktime") {
-    checkAdMovie(view);
+    checkAdMovie(view, limit);
     return { bytes, mime, ext: mime === "video/mp4" ? "mp4" : "mov" };
   }
   // The mobile composer re-encodes photos, stripping camera metadata.

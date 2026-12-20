@@ -1,3 +1,4 @@
+import { stories } from "@/lib/stories";
 import { unlocksEverything } from "@/lib/admin-team";
 import { currencies, thbRate } from "@/lib/fx";
 import { aiScope } from "@/lib/llm";
@@ -448,6 +449,7 @@ async function handle(req: NextRequest) {
       if (path[1] === "me" && method === "GET") return response(await homeMe(ctx));
       return response(await homePage(ctx));
     }
+    if (path[0] === "feed" && path[1] === "stories") return stories(ctx, req, path[2]);
     if (path[0] === "feed") {
       if (path[1] === "image" || path[1] === "logo" || path[1] === "cover") {
         const media =

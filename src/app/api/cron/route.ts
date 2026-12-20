@@ -1,3 +1,4 @@
+import { purgeStories } from "@/lib/stories";
 import { processJobs, processNotifications } from "@/lib/ai";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { sendAdminAlert } from "@/lib/admin-log";
@@ -12,6 +13,7 @@ export async function GET(req: Request) {
   )
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   try {
+    await purgeStories().catch(() => console.error("Story cleanup failed"));
     // ?task=jobs (Cloudflare Cron Trigger every 5 minutes, cloudflare/worker.ts): only finish AI jobs and LINE
     // notifications. On Workers, after() work gets ~30 s past the response; a job cut off there keeps its expired lease
     // and is claimed again here instead of waiting for the daily run.

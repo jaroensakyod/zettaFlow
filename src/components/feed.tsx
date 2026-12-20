@@ -1,4 +1,5 @@
 "use client";
+import { StoryRail } from "./story-rail";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   Globe2,
@@ -516,14 +517,17 @@ export function Feed({
                 <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>
               ))}
             </nav>
-            {writer && (
-              <section className="phone-launch">
-                <div><strong>วันนี้อยากแชร์อะไร?</strong><small>โพสต์ในนาม {ctx.company.name}</small></div>
-                <button onClick={() => setComposing(tab === "partner" || tab === "job" ? tab : "post")}>
-                  <Plus size={19} />สร้างโพสต์
-                </button>
-              </section>
-            )}
+            <section className="story-zone">
+              {writer && (
+                <div className="phone-launch">
+                  <div><strong>วันนี้อยากแชร์อะไร?</strong><small>โพสต์ในนาม {ctx.company.name}</small></div>
+                  <button onClick={() => setComposing(tab === "partner" || tab === "job" ? tab : "post")}>
+                    <Plus size={19} />สร้างโพสต์
+                  </button>
+                </div>
+              )}
+              {!ctx.demo && <StoryRail key={ctx.company.id} ctx={ctx} notify={notify} />}
+            </section>
           </>
         )}
         {industry && mainGroup && (

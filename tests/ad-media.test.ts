@@ -78,3 +78,10 @@ test("placements are independent, preserve legacy ads and charge per selected sl
   assert.deepEqual((await myFeedAds(owner)).find(a => a.title === "network")?.placements, ["feed", "sidebar"]);
   assert.equal((await db.all("SELECT balance FROM coin_wallets"))[0].balance, 0);
 });
+
+test("stories accept exactly one minute and reject longer video timelines", async () => {
+  const { maxStorySeconds } = await import("../src/lib/ad-media");
+  assert.equal((await validateAdFile(movie(60000), maxStorySeconds)).ext, "mp4");
+  await assert.rejects(validateAdFile(movie(60001), maxStorySeconds), /60 วินาที/);
+  await assert.rejects(validateAdFile(movie(30000, 61000), maxStorySeconds), /60 วินาที/);
+});
