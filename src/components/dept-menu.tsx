@@ -2,7 +2,7 @@
 // แผนก mega menu: colour-coded department cards with 6 shortcuts each, a search box, and a tools row.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type PointerEventHandler } from "react";
 import {
-  ArrowLeft, ChevronRight, X, AppWindow, ArrowLeftRight, Award, BadgePercent, BookOpen, Building2, Calculator, CalendarClock, CalendarDays,
+  ChevronRight, X, AppWindow, ArrowLeftRight, Award, BadgePercent, BookOpen, Building2, Calculator, CalendarClock, CalendarDays,
   CalendarOff, Car, ChartNoAxesCombined, ChevronDown, ClipboardCheck, Clock, CreditCard, Files, FileText, Gauge,
   Gavel, Landmark, ListTodo, MapPin, Megaphone, MessageCircle, Monitor, Package, PackageMinus, PackagePlus, Receipt,
   ReceiptText, Scale, Search, ShieldAlert, ShieldCheck, ShoppingCart, Target, Truck, UserPlus, UserRound, Users,
@@ -230,6 +230,8 @@ function PhoneDepartments({ cards, locked, noAccess, view, query, setQuery, navi
   const search = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState("");
+  const drawer = useRef<HTMLDialogElement>(null);
+  const dragStart = useRef(0);
   const current = cards.find(d => d.id === selected);
   const searching = !!query.trim();
   const style = (d: DepartmentMenu) => ({ "--dept-color": colors[d.tone] || colors.violet } as CSSProperties);
@@ -241,7 +243,17 @@ function PhoneDepartments({ cards, locked, noAccess, view, query, setQuery, navi
   }, []);
   useEffect(() => {
     if (panel.current) panel.current.scrollTop = 0;
-  }, [selected, query]);
+  }, [query]);
+  useEffect(() => {
+    const node = drawer.current;
+    if (!node) return;
+    node.showModal();
+    return () => node.close();
+  }, [current?.id]);
+
+  function dismiss() {
+    setSelected("");
+  }
 
   function go(d: DepartmentMenu, target: string) {
     if (locked(d.id)) return navigate(unlockView(d.id));
@@ -265,24 +277,23 @@ function PhoneDepartments({ cards, locked, noAccess, view, query, setQuery, navi
       </div>}
     </section>;
   }
-  return <dialog ref={dialog} className="dp-sheet" aria-labelledby="dp-heading" onCancel={close}
+  return <dialog ref={dialog} className="dp-sheet" aria-labelledby="dp-heading" onCancel={e => { if (e.target === e.currentTarget) close(); }}
     onClick={e => { if (e.target === e.currentTarget) close(); }}>
     <div className="dp-inner">
       <div className="dp-head">
-        {current && <button aria-label="กลับไปแผนกทั้งหมด" onClick={() => setSelected("")}><ArrowLeft size={20}/></button>}
-        <h2 id="dp-heading">{current ? "เมนูแผนก" : "แผนกของฉัน"}</h2>
-        {!current && <span>{cards.length}</span>}
+        <h2 id="dp-heading">แผนกของฉัน</h2>
+        <span>{cards.length}</span>
         <button aria-label="ปิดเมนูแผนก" onClick={close}><X size={19}/></button>
       </div>
-      {!current && <div className="dp-search">
+      <div className="dp-search">
         <Search size={18}/>
         <input ref={search} placeholder="ค้นหาแผนกหรือเมนู" aria-label="ค้นหาเมนู" value={query}
           onChange={e => setQuery(e.target.value)} enterKeyHint="search"
           onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }}/>
         {query && <button aria-label="ล้างคำค้น" onClick={() => { setQuery(""); search.current?.focus(); }}><X size={17}/></button>}
-      </div>}
+      </div>
       <div ref={panel} className="dp-panel">
-        {current ? details(current) : !cards.length ? <p className="dp-empty" role="status">ไม่พบเมนูที่ค้นหา</p>
+        {!cards.length ? <p className="dp-empty" role="status">ไม่พบเมนูที่ค้นหา</p>
           : searching ? cards.map(details) : <div className="dp-grid">
             {cards.map(d => {
               const lock = locked(d.id);
@@ -298,5 +309,25 @@ function PhoneDepartments({ cards, locked, noAccess, view, query, setQuery, navi
           </div>}
       </div>
     </div>
+    {current && <dialog ref={drawer} className="dp-drawer" style={style(current)} aria-label={current.title}
+      onCancel={e => { e.stopPropagation(); dismiss(); }}
+      onClick={e => { if (e.target === e.currentTarget) dismiss(); }}>
+      <div className="dp-drawer-body">
+        <div className="dp-grip"
+          onPointerDown={e => {
+            dragStart.current = e.clientY;
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={e => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId) && drawer.current)
+              drawer.current.style.translate = "0 " + Math.max(0, e.clientY - dragStart.current) + "px";
+          }}
+          onLostPointerCapture={() => { if (drawer.current) drawer.current.style.translate = ""; }}
+          onPointerUp={e => { if (e.clientY - dragStart.current > 45) dismiss(); }}
+        />
+        <button className="dp-dismiss" aria-label="กลับไปแผนกทั้งหมด" onClick={dismiss}><X size={19}/></button>
+        {details(current)}
+      </div>
+    </dialog>}
   </dialog>;
 }

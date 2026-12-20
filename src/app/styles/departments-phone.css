@@ -71,3 +71,49 @@
     @keyframes dp-enter { from { opacity: 0; } }
   }
 }
+
+@media (max-width: 640px) {
+  dialog.dp-drawer {
+    position: fixed; inset: auto 0 0; margin: 0; padding: 0; width: 100%; max-width: none;
+    height: 52vh; height: clamp(340px,52dvh,470px); max-height: 65dvh;
+    border: none; border-radius: 28px 28px 0 0; overflow: hidden;
+    color: var(--dp-ink); background: var(--dp-bg); box-shadow: 0 -8px 36px #19133424;
+  }
+  .dp-drawer::backdrop { background: #18122e59; backdrop-filter: blur(3px); }
+  .dp-drawer-body {
+    height: 100%; display: flex; flex-direction: column; position: relative;
+    background: linear-gradient(color-mix(in srgb,var(--dept-color) 10%,var(--dp-bg)),var(--dp-bg) 42%);
+  }
+  .dp-grip { flex: none; height: 32px; display: grid; place-items: center; touch-action: none; }
+  .dp-grip::before { content: ""; width: 42px; height: 5px; border-radius: 8px; background: #81799755; }
+  .dp-drawer .dp-dismiss {
+    position: absolute; top: 39px; right: 16px; width: 40px; height: 40px;
+    border-radius: 50%; background: var(--dp-bg); box-shadow: 0 2px 10px #22123c0d;
+  }
+  .dp-drawer .dp-detail {
+    display: flex; flex-direction: column; min-height: 0; flex: 1;
+    padding: 0 16px max(14px,env(safe-area-inset-bottom));
+  }
+  .dp-drawer .dp-overview {
+    width: calc(100% - 50px); padding: 4px 0 6px; background: transparent; flex: none;
+  }
+  .dp-drawer .dp-overview b { font-size: 18px; }
+  .dp-drawer .dp-links {
+    flex: 1; overflow-y: auto; overscroll-behavior: contain;
+    grid-auto-rows: minmax(min-content,1fr); gap: 10px; padding: 4px 0;
+  }
+  .dp-drawer .dp-links button {
+    padding: 9px; gap: 7px; border-radius: 16px; font-weight: 600;
+    background: var(--dp-bg); box-shadow: 0 2px 5px #21114308;
+  }
+  .dp-drawer .dp-links button svg:first-child {
+    box-sizing: content-box; padding: clamp(4px,1.8vw,8px); border-radius: 11px;
+    background: color-mix(in srgb,var(--dept-color) 10%,var(--dp-bg));
+  }
+  .dp-drawer .dp-links button:active { background: var(--dp-soft); }
+  @media (prefers-reduced-motion: no-preference) {
+    .dp-drawer[open] { animation: dp-rise .28s cubic-bezier(.2,.8,.25,1); }
+    .dp-drawer[open]::backdrop { animation: dp-enter .22s ease-out; }
+    @keyframes dp-rise { from { transform: translateY(100%); } }
+  }
+}

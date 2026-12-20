@@ -461,7 +461,7 @@ function WorkspaceView({ initialView = "feed", product = "elite" }: WorkspacePro
     const close = (e: Event) => {
       if (
         e instanceof KeyboardEvent
-          ? e.key === "Escape"
+          ? e.key === "Escape" && !navRef.current?.querySelector(".dp-drawer[open]")
           : !navRef.current?.contains(e.target as Node)
       )
         setMenu(false);
