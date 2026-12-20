@@ -4,14 +4,13 @@
     --dp-bg: var(--th-surface, white);
     --dp-ink: var(--th-ink, #241d3d);
     --dp-soft: var(--th-surface-2, #f5f5fb);
-    position: fixed; inset: auto 0 0; margin: 0; padding: 0; width: 100%; max-width: none;
-    max-height: none; background: var(--dp-bg); color: var(--dp-ink); border: 0; border-radius: 26px 26px 0 0;
-    box-shadow: 0 -10px 50px #170d4020; overflow: hidden; text-align: left; white-space: normal;
+    position: fixed; inset: 0; margin: 0; padding: 0; width: 100%; max-width: none;
+    height: 100vh; height: 100dvh; max-height: none; background: var(--dp-bg); color: var(--dp-ink); border: 0; border-radius: 0;
+    overflow: hidden; text-align: left; white-space: normal;
   }
-  .dp-sheet::backdrop { background: #18122e66; backdrop-filter: blur(5px); }
   .dp-inner {
-    display: flex; flex-direction: column; max-height: 90dvh; box-sizing: border-box;
-    padding: 15px clamp(12px,4vw,22px) max(14px,env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; height: 100%; box-sizing: border-box;
+    padding: max(15px,env(safe-area-inset-top)) clamp(12px,4vw,22px) max(14px,env(safe-area-inset-bottom));
   }
   .dp-sheet button { border: 0; background: transparent; color: inherit; padding: 0; white-space: normal; min-width: 0; }
   .dp-head, .dp-search { flex: none; display: flex; align-items: center; gap: 9px; }
@@ -32,7 +31,7 @@
   .dp-search input::placeholder { font-size: 14px; }
   .dp-search button { width: 36px; height: 40px; }
   .dp-panel { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
-  .dp-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; }
+  .dp-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: clamp(4px, calc(6dvh - 32px), 20px) 4px; }
   .dp-sheet .dp-tile {
     display: flex; align-items: center; flex-direction: column; justify-content: flex-start;
     gap: 7px; padding: 8px 0 6px; font-size: clamp(11px,3.2vw,14px); font-weight: 600;
@@ -69,6 +68,6 @@
   .dp-empty { padding: 18px 0; text-align: center; color: var(--muted); }
   @media (prefers-reduced-motion: no-preference) {
     .dp-sheet[open] { animation: dp-enter .19s ease-out; }
-    @keyframes dp-enter { from { transform: translateY(32px); opacity: 0; } }
+    @keyframes dp-enter { from { opacity: 0; } }
   }
 }
