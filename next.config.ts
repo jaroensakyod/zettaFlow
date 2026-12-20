@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
+  // Allow a 20 MB ad plus multipart framing through the Next.js proxy.
+  experimental: { proxyClientMaxBodySize: "21mb" },
   async redirects() {
     const map: Record<string, string> = {
       "index.html": "/",

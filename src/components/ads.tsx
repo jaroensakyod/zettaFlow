@@ -19,6 +19,7 @@ import {
   Plus,
 } from "lucide-react";
 import { api, Empty, Loading } from "./shared";
+import { AdPicker, prepareAttachment, type Attachment } from "./ad-media";
 import { AdCard } from "./ad-card";
 import { IndustryPicker, industryLabel } from "./industry-picker";
 import type { AdPackage, AdTone, FeedAd, MyAd } from "@/lib/ads";
@@ -54,6 +55,29 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
   const [withLink, setWithLink] = useState(false);
   const [compact, setCompact] = useState(false);
   const [peek, setPeek] = useState(false);
+  const [media, setMedia] = useState<Attachment>();
+  const [preparing, setPreparing] = useState(false);
+  const [mediaError, setMediaError] = useState("");
+  useEffect(() => () => { if (media) URL.revokeObjectURL(media.url); }, [media]);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  async function selectMedia(file?: File) {
+    setMediaError("");
+    if (!file) return setMedia(undefined);
+    setPreparing(true);
+    try {
+      const next = await prepareAttachment(file);
+      if (mounted.current) setMedia(next);
+      else URL.revokeObjectURL(next.url);
+    } catch (err) {
+      setMediaError((err as Error).message);
+    } finally {
+      setPreparing(false);
+    }
+  }
   const studioRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 640px)");
@@ -90,6 +114,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
   const preview: FeedAd = {
     id: "preview",
     ...content,
+    media,
     company: ctx.company.name,
     company_id: ctx.company.id,
     has_logo: !!ctx.company.profile.logo,
@@ -98,7 +123,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
 
   async function buy(e: React.FormEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || preparing) return;
     if (phone && step === 0) {
       if (!draft.title.trim()) return setError("กรุณาใส่หัวข้อโฆษณา");
       if (withLink && !draft.cta_label.trim()) return setError("กรุณาใส่ข้อความปุ่ม หรือปิดการเพิ่มปุ่ม");
@@ -118,7 +143,18 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
     setBusy(true);
     setError("");
     try {
-      await api("/ads", { method: "POST", body: { ...content, post_id: draft.post_id || null, package: pkg } });
+      if (media) {
+        const form = new FormData();
+        for (const [name, value] of Object.entries(content)) form.append(name, value);
+        form.append("package", pkg);
+        form.append("media", media.file);
+        const result = await fetch("/api/ads", { method: "POST", body: form });
+        if (!result.ok) throw Error((await result.json().catch(() => null))?.error || "อัปโหลดไม่สำเร็จ กรุณาลองอีกครั้ง");
+        setMedia(undefined);
+      } else {
+        await api("/ads", { method: "POST", body: { ...content, post_id: draft.post_id || null, package: pkg } });
+      }
+      setMediaError("");
       notify("ลงโฆษณาแล้ว บริษัทอื่นจะเห็นในเครือข่ายธุรกิจทันที");
       setDraft((d) => ({ ...d, title: "", body: "" }));
       if (phone) go(0);
@@ -261,6 +297,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
                   placeholder="จุดเด่น ราคา หรือโปรโมชันสั้น ๆ"
                 />
               </label>
+              {phone && <AdPicker media={media} pending={preparing} error={mediaError} onSelect={selectMedia} />}
               {!phone && linkFields}
               {phone && <strong className="ad-tone-label">สีการ์ดโฆษณา</strong>}
               <div className="ads-tones" role="radiogroup" aria-label="สีการ์ด">
@@ -393,7 +430,7 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
               </button>
             )}
             {phone && step < 2 ? (
-              <button key="next" type="submit" disabled={step === 1 && !chosen} className="primary">
+              <button key="next" type="submit" disabled={preparing || (step === 1 && !chosen)} className="primary">
                 {step === 0 ? "ถัดไป" : "ตรวจสอบโฆษณา"} <ArrowRight size={17} />
               </button>
             ) : !owner ? (
@@ -403,8 +440,8 @@ export function AdStudio({ ctx, notify, navigate }: { ctx: Context; notify: (s: 
                 <Coins size={15} /> {phone ? "เติมเหรียญ" : `เหรียญไม่พอ เติมเหรียญ (${chosen?.coins} เหรียญ)`}
               </button>
             ) : (
-              <button className="primary full" disabled={busy || !draft.title.trim()}>
-                <Plus size={15} /> {phone ? "ลงโฆษณา" : `ลงโฆษณา ${chosen?.name}`} · {chosen?.coins} เหรียญ
+              <button className="primary full" disabled={busy || preparing || !draft.title.trim()}>
+                {busy && media ? "กำลังอัปโหลด…" : <><Plus size={15} /> {phone ? "ลงโฆษณา" : `ลงโฆษณา ${chosen?.name}`} · {chosen?.coins} เหรียญ</>}
               </button>
             )}
           </div>

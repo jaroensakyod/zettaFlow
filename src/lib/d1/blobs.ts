@@ -7,7 +7,7 @@ import { dirname, join, relative, sep } from "node:path";
 export type BlobInfo = { key: string; size: number; contentType: string; uploaded: string };
 export interface BlobStore {
   put(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
-  get(key: string): Promise<{ bytes: Uint8Array; info: BlobInfo } | null>;
+  get(key: string, range?: { offset: number; length: number }): Promise<{ bytes: Uint8Array; info: BlobInfo } | null>;
   head(key: string): Promise<BlobInfo | null>;
   delete(keys: string[]): Promise<void>;
   /** Every blob whose key starts with `prefix`. */
@@ -61,9 +61,9 @@ export function fsBlobStore(root: string): BlobStore {
       await writeFile(file(key), bytes);
       await writeFile(metaFile(key), JSON.stringify({ contentType }));
     },
-    async get(key) {
+    async get(key, range) {
       const i = await info(key);
-      return i ? { bytes: new Uint8Array(await readFile(file(key))), info: i } : null;
+      return i ? { bytes: new Uint8Array(await readFile(file(key))).subarray(range?.offset, range ? range.offset + range.length : undefined), info: i } : null;
     },
     head: info,
     async delete(keys) {
@@ -104,7 +104,7 @@ export function fsBlobStore(root: string): BlobStore {
 /** The part of an R2 bucket binding used here. */
 export type R2Like = {
   put(key: string, value: Uint8Array, opts?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
-  get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer>; size: number; uploaded: Date; httpMetadata?: { contentType?: string } } | null>;
+  get(key: string, options?: { range: { offset: number; length: number } }): Promise<{ arrayBuffer(): Promise<ArrayBuffer>; size: number; uploaded: Date; httpMetadata?: { contentType?: string } } | null>;
   head(key: string): Promise<{ size: number; uploaded: Date; httpMetadata?: { contentType?: string } } | null>;
   delete(keys: string | string[]): Promise<void>;
   list(opts: { prefix?: string; cursor?: string; limit?: number }): Promise<{ objects: { key: string; size: number; uploaded: Date; httpMetadata?: { contentType?: string } }[]; truncated: boolean; cursor?: string }>;
@@ -118,8 +118,8 @@ export function r2BlobStore(r2: R2Like): BlobStore {
   });
   return {
     put: async (key, bytes, contentType) => void (await r2.put(key, bytes, { httpMetadata: { contentType } })),
-    async get(key) {
-      const o = await r2.get(key);
+    async get(key, range) {
+      const o = await r2.get(key, range ? { range } : undefined);
       return o ? { bytes: new Uint8Array(await o.arrayBuffer()), info: toInfo(key, o) } : null;
     },
     async head(key) {

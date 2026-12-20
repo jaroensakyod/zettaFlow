@@ -5,7 +5,7 @@ import type { Cond, Tenant } from "./tenant";
 import { addDays, fail, iso, pgConstraint, toUuid, trimSp, txt, type Row } from "./billing-util";
 import { spend } from "./billing-shop";
 
-export type FeedAd = { id: string; company_id: string; post_id: string | null; title: string; body: string; cta_label: string; cta_url: string; tone: string; target_industry: string; package_id: string; coins: number; status: string; starts_at: string; ends_at: string; created_by: string | null; created_at: string };
+export type FeedAd = { media_key?: string | null; id: string; company_id: string; post_id: string | null; title: string; body: string; cta_label: string; cta_url: string; tone: string; target_industry: string; package_id: string; coins: number; status: string; starts_at: string; ends_at: string; created_by: string | null; created_at: string };
 
 /** buy_feed_ad(): the owner pays coins for an ad shown to other companies for the package's days. */
 export async function buyFeedAd(t: Tenant, packageId: string, ad: Row): Promise<FeedAd> {
@@ -23,6 +23,7 @@ export async function buyFeedAd(t: Tenant, packageId: string, ad: Row): Promise<
     await t.atomic([
       t.insertStmt("feed_ads", {
         id,
+        media_key: ad.media_key || undefined,
         post_id: post,
         title: trimSp(txt(ad, "title")),
         body: trimSp(txt(ad, "body")) ?? "",
@@ -71,7 +72,7 @@ export async function feedAdTrack(t: Tenant, adId: string, kind: string): Promis
   await t.atomic([t.upsertGlobalStmt("feed_ad_events", { ad_id: adId, viewer_company: c, kind, day: now.slice(0, 10) }, ["ad_id", "viewer_company", "kind", "day"], [])]);
 }
 
-export type LiveAd = { id: string; company_id: string; company: string; industry: string; has_logo: boolean; title: string; body: string; cta_label: string; cta_url: string; tone: string; post_id: string | null };
+export type LiveAd = { media?: import("../ad-media").AdMedia; id: string; company_id: string; company: string; industry: string; has_logo: boolean; title: string; body: string; cta_label: string; cta_url: string; tone: string; post_id: string | null };
 type Company = { id: string; name: string; profile: Row | null };
 const industryOf = (c: Company) => txt(c.profile, "industry") ?? "";
 /** feed_ads_live(): up to 4 running ads of other companies, ads aimed at the viewer's industry first, otherwise random. */
@@ -90,6 +91,7 @@ export async function feedAdsLive(t: Tenant): Promise<LiveAd[]> {
     .slice(0, 4);
   return picked.map(({ a, co }) => ({
     id: a.id,
+    ...(a.media_key ? { media: { url: `/api/ads/${a.id}/media`, video: /\.(mp4|mov)$/.test(a.media_key) } } : {}),
     company_id: a.company_id,
     company: co!.name,
     industry: industryOf(co!),

@@ -1,7 +1,7 @@
 import { unlocksEverything } from "@/lib/admin-team";
 import { currencies, thbRate } from "@/lib/fx";
 import { aiScope } from "@/lib/llm";
-import { adStudio, buyAd, liveAds, setAdStatus, trackAd } from "@/lib/ads";
+import { adMediaResponse, adStudio, buyAd, liveAds, setAdStatus, trackAd } from "@/lib/ads";
 import { lineGroupMessages, lineGroupsOverview } from "@/lib/line-hub";
 import { NextResponse, after, type NextRequest } from "next/server";
 import { joinEmail, mailConfigured, sendMail } from "@/lib/mailer";
@@ -567,11 +567,20 @@ async function handle(req: NextRequest) {
       // ลงโฆษณา: GET studio (packages, my ads, coins), POST buy, PATCH pause/resume,
       // GET /ads/live for the feed, POST /ads/<id>/track {kind: view|click}.
       if (path[1] === "live") return response(await liveAds(ctx));
+      if (method === "GET" && path[2] === "media") return await adMediaResponse(ctx, path[1], req.headers.get("range"));
       if (path[2] === "track") {
         await trackAd(ctx, path[1], await body(req));
         return response({ ok: true });
       }
       if (method === "GET") return response(await adStudio(ctx));
+      if (method === "POST" && req.headers.get("content-type")?.startsWith("multipart/form-data")) {
+        assert(Number(req.headers.get("content-length") || 0) <= 20_100_000, "ไฟล์ใหญ่เกิน 20 MB", 413);
+        const form = await req.formData();
+        const file = form.get("media");
+        assert(form.getAll("media").length === 1 && file instanceof File, "เลือกได้เพียง 1 ไฟล์");
+        const fields = Object.fromEntries(form);
+        return response(await buyAd(ctx, { ...fields, post_id: fields.post_id || null }, file), 201);
+      }
       if (method === "POST") return response(await buyAd(ctx, await body(req)), 201);
       if (method === "PATCH") {
         await setAdStatus(ctx, path[1], await body(req));

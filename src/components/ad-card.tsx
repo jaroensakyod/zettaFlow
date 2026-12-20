@@ -1,5 +1,6 @@
 "use client";
 // One sponsored card (ผู้สนับสนุน) — used in the feed, the ad studio's live preview and the public feed mockup.
+import { AdVisual } from "./ad-media";
 import { ArrowRight, Megaphone } from "lucide-react";
 import type { FeedAd } from "@/lib/ads";
 
@@ -30,6 +31,7 @@ export function AdCard({ ad, compact, onClick, preview }: { ad: FeedAd; compact?
           </span>
         </span>
       )}
+      {ad.media && <AdVisual media={ad.media} title={ad.title || "สื่อโฆษณา"} />}
       <strong>{ad.title || "หัวข้อโฆษณา"}</strong>
       {ad.body && <p>{ad.body}</p>}
       {ad.cta_label &&

@@ -32,6 +32,8 @@ export class AccessError extends Error {
 export const meta = (table: string): TableMeta => {
   const m = tables[table];
   if (!m) throw new AccessError(`unknown table ${table}`);
+  // D1-only extension (0008_ad_media), outside the generated Postgres schema.
+  if (table === "feed_ads") return { ...m, columns: [...m.columns, "media_key"] };
   return m;
 };
 const col = (m: TableMeta, table: string, c: string) => {

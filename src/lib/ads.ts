@@ -1,4 +1,7 @@
 // ลงโฆษณา: companies buy sponsored cards in เครือข่ายธุรกิจ with coins (0035_feed_ads.sql).
+import { d1Blobs, d1Enabled, d1Sql } from "./d1/runtime";
+import { validateAdFile } from "./ad-upload";
+import type { AdMedia } from "./ad-media";
 import { z } from "zod";
 import { supabaseServer } from "./supabase/server";
 import { assert, requireOwner } from "./domain";
@@ -16,6 +19,7 @@ export const adPackages: AdPackage[] = [
 ];
 /** A sponsored card as the feed shows it (company ads and the EliteFlow team's promotions share this shape). */
 export type FeedAd = {
+  media?: AdMedia;
   id: string;
   title: string;
   body: string;
@@ -77,13 +81,23 @@ export async function adStudio(ctx: Context) {
   };
 }
 
-export async function buyAd(ctx: Context, input: unknown) {
+export async function buyAd(ctx: Context, input: unknown, file?: File) {
   requireOwner(ctx);
   assert(!ctx.demo, "ระบบตัวอย่างซื้อโฆษณาไม่ได้ สมัครใช้งานจริงก่อน", 403);
   const { package: pkg, ...ad } = adInput.extend({ package: z.enum(["d3", "d7", "d30"]) }).parse(input);
   assert(!ad.cta_label || ad.cta_url, "ใส่ลิงก์ของปุ่มด้วย");
   const sb = await supabaseServer();
-  const { data, error } = await sb.rpc("buy_feed_ad", { p_company: ctx.company.id, p_package: pkg, p_ad: ad });
+  let key: string | undefined;
+  if (file) {
+    assert(d1Enabled(), "ระบบนี้ยังไม่รองรับไฟล์โฆษณา");
+    const { bytes, mime, ext } = await validateAdFile(file);
+    key = `ads/${ctx.company.id}/${crypto.randomUUID()}.${ext}`;
+    await (await d1Blobs()).put(key, bytes, mime);
+  }
+  const { data, error } = await sb.rpc("buy_feed_ad", {
+    p_company: ctx.company.id, p_package: pkg, p_ad: key ? { ...ad, media_key: key } : ad,
+  });
+  if (error && key) await (await d1Blobs()).delete([key]);
   dbError(error);
   return data;
 }
@@ -109,4 +123,32 @@ export async function trackAd(ctx: Context, id: string, input: unknown) {
   const { kind } = z.object({ kind: z.enum(["view", "click"]) }).parse(input);
   const sb = await supabaseServer();
   await sb.rpc("feed_ad_track", { p_company: ctx.company.id, p_ad: z.uuid().parse(id), p_kind: kind });
+}
+
+// Only members of the advertiser, or viewers of a currently active campaign, can read its media.
+export async function adMediaResponse(ctx: Context, id: string, range: string | null) {
+  assert(!ctx.demo && d1Enabled(), "ไม่พบไฟล์", 404);
+  const now = new Date().toISOString();
+  const [row] = await (await d1Sql()).all<{ company_id: string; media_key: string }>(
+    "SELECT company_id,media_key FROM feed_ads WHERE id=? AND status!='removed' AND (company_id=? OR (status='active' AND starts_at<=? AND ends_at>?))",
+    [z.uuid().parse(id), ctx.company.id, now, now],
+  );
+  assert(row?.media_key?.startsWith(`ads/${row.company_id}/`) && !row.media_key.includes(".."), "ไม่พบไฟล์", 404);
+  const store = await d1Blobs();
+  const info = await store.head(row.media_key);
+  assert(info, "ไม่พบไฟล์", 404);
+  const headers = new Headers({
+    "Content-Type": info.contentType, "Cache-Control": "private, max-age=60",
+    "X-Content-Type-Options": "nosniff", "Accept-Ranges": "bytes",
+  });
+  // Safari probes video with a two-byte request before starting inline playback.
+  const part = range?.match(/^bytes=(\d*)-(\d*)$/);
+  const start = part?.[1] ? Number(part[1]) : part?.[2] ? Math.max(0, info.size - Number(part[2])) : 0;
+  const end = part?.[1] && part[2] ? Math.min(info.size - 1, Number(part[2])) : info.size - 1;
+  if (start > end) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${info.size}` } });
+  if (part) headers.set("Content-Range", `bytes ${start}-${end}/${info.size}`);
+  const hit = await store.get(row.media_key, part ? { offset: start, length: end - start + 1 } : undefined);
+  assert(hit, "ไม่พบไฟล์", 404);
+  headers.set("Content-Length", String(hit.bytes.byteLength));
+  return new Response(hit.bytes as BodyInit, { status: part ? 206 : 200, headers });
 }
