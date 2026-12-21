@@ -340,6 +340,10 @@ export function HomeDashboard({
             </button>
           }
         />
+        {vHome && (
+          <PhoneKpiPeriod period={period} day={picked} today={today} openCalendar={() => setSide(true)}
+            select={(next, date) => { setPeriod(next); setPicked(date); }} />
+        )}
         {vHome ? (
           <Kpis
             home={vHome}
@@ -636,6 +640,42 @@ function financeKpis(rows: HomeData["finance"], period: Period, w: ReturnType<ty
     },
   };
 }
+function PhoneKpiPeriod({ period, day, today, select, openCalendar }: {
+  period: Period; day: string; today: string;
+  select: (period: Period, date: string) => void; openCalendar: () => void;
+}) {
+  const { from, to } = periodRange(period, day);
+  const current = from <= today && today <= to;
+  function move(date: string) {
+    const next = periodRange(period, date);
+    select(period, next.from <= today && today <= next.to ? today : date);
+  }
+  return (
+    <section className="hd-phone-range" aria-label="ช่วงเวลาของการ์ดภาพรวม">
+      <div className="hd-phone-dates">
+        <button aria-label={periodNames[period] + "ก่อนหน้า"} onClick={() => move(addDays(from, -1))}>
+          <ChevronLeft size={19} />
+        </button>
+        <button onClick={openCalendar} aria-label={"เปิดปฏิทิน " + periodText(period, from, to)}>
+          <CalendarDays size={17} />
+          <span aria-live="polite">{periodText(period, from, to)}</span>
+        </button>
+        <button aria-label={periodNames[period] + "ถัดไป"} onClick={() => move(addDays(to, 1))}>
+          <ChevronRight size={19} />
+        </button>
+      </div>
+      <div className="hd-period" role="group" aria-label="เลือกช่วงเวลาปัจจุบัน">
+        {(Object.keys(periodNames) as Period[]).map(p => (
+          <button key={p} className={current && period === p ? "on" : ""} aria-pressed={current && period === p}
+            onClick={() => select(p, today)}>
+            {p === "day" ? "วันนี้" : periodNames[p] + "นี้"}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function Kpis({
   home,
   today,
@@ -864,6 +904,8 @@ function CalendarCard({
     [adding, setAdding] = useState(false),
     [planYear, setPlanYear] = useState(false),
     entries = sampleEntries || realEntries;
+  // Keep the calendar in step when the mobile overview changes the selected date.
+  useEffect(() => { setMonth(selected.slice(0, 7)); }, [selected]);
   useEffect(() => {
     let live = true;
     if (sampleEntries) return;
