@@ -65,18 +65,21 @@ export async function sentMessageId(r: Response) {
   }
 }
 
-const groupInfo = new Map<string, { name: string; picture: string | null } | null>();
+const groupInfo = new Map<string, { at: number; info: { name: string; picture: string | null } }>();
 /** Group name and picture as LINE shows them (free API call). Null when LINE is not configured or the bot left. */
-export async function lineGroup(groupId: string) {
+export async function lineGroup(groupId: string, refresh = false) {
   if (!process.env.LINE_CHANNEL_ACCESS_TOKEN) return null;
-  if (groupInfo.has(groupId)) return groupInfo.get(groupId)!;
+  const cached = groupInfo.get(groupId);
+  if (!refresh && cached && Date.now() - cached.at < 300000) return cached.info;
   const r = await fetch(`https://api.line.me/v2/bot/group/${encodeURIComponent(groupId)}/summary`, {
+    cache: "no-store",
     signal: AbortSignal.timeout(5000),
     headers: { Authorization: `Bearer ${process.env.LINE_CHANNEL_ACCESS_TOKEN}` },
   }).catch(() => null);
-  const j = r?.ok ? ((await r.json()) as { groupName?: string; pictureUrl?: string }) : null;
+  const j = r?.ok ? ((await r.json().catch(() => null)) as { groupName?: string; pictureUrl?: string }) : null;
   const info = j?.groupName ? { name: j.groupName, picture: j.pictureUrl || null } : null;
-  groupInfo.set(groupId, info);
+  if (info) groupInfo.set(groupId, { at: Date.now(), info });
+  else groupInfo.delete(groupId);
   return info;
 }
 

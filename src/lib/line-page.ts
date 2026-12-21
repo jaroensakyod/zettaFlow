@@ -234,8 +234,8 @@ async function lineGet<T>(path: string): Promise<T | null> {
   const hit = cache.get(path);
   if (hit && Date.now() - hit.at < ttl) return hit.value as T | null;
   const r = await fetch("https://api.line.me/v2/bot/" + path, { signal: AbortSignal.timeout(5000), headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
-  const value = r?.ok ? ((await r.json()) as T) : null;
-  cache.set(path, { at: Date.now(), value });
+  const value = r?.ok ? ((await r.json().catch(() => null)) as T | null) : null;
+  if (value) cache.set(path, { at: Date.now(), value });
   return value;
 }
 /** Members in a LINE group (free API call), null when LINE cannot tell. */
@@ -328,7 +328,7 @@ export async function linePageData(ctx: Context): Promise<LinePageData> {
       const id = String(g.group_id);
       const mine = all.filter((r) => r.group_id === id);
       const test = id.startsWith("Ce2e"); // scripts/line-e2e.ts groups do not exist in LINE
-      const [info, members] = test ? [null, null] : await Promise.all([lineGroup(id), memberCount(id)]);
+      const [info, members] = test ? [null, null] : await Promise.all([lineGroup(id, true), memberCount(id)]);
       const templateName = g.template_id ? String((forms || []).find((f) => f.id === g.template_id)?.name || "ฟอร์ม") : null;
       const users = sendersOf(mine);
       const senders = test ? users.slice(0, 3).map(() => ({ name: "สมาชิกทดสอบ", picture: null })) : await Promise.all(users.slice(0, 3).map((u) => memberProfile(id, u)));
