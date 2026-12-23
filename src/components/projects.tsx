@@ -308,6 +308,14 @@ function ProjectList({ ctx, notify, changed }: PageProps) {
     [editing, setEditing] = useState<ProjectCard | "new" | null>(null),
     [archiving, setArchiving] = useState<ProjectCard | null>(null),
     [busy, setBusy] = useState(false);
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 640px)");
+    const sync = () => setPhone(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
   const { stars, toggle } = useStars(ctx.user.id);
   const load = useCallback(
     () =>
@@ -369,10 +377,33 @@ function ProjectList({ ctx, notify, changed }: PageProps) {
     ["paused", "พักชั่วคราว", c.paused, Pause],
     ["cancelled", "ยกเลิก", c.cancelled, CircleX],
   ];
+  const resetFilters = () => {
+    setGroup("all");
+    setStatus("");
+    setOnlyStarred(false);
+    setSort("recent");
+  };
+  const emptyPhone = phone && !shown.projects.length;
   const filters = (status ? 1 : 0) + (onlyStarred ? 1 : 0);
   return (
-    <div className="pj-page">
-      <header className="pj-head">
+    <div className={phone ? "pj-page pj-phone" : "pj-page"}>
+      {phone ? <header className="pjp-head">
+        <div className="pjp-line">
+          <h1>โปรเจกต์</h1>
+          {ctx.demo && <button className="pj-link" onClick={() => setPreview(!showing)}>{showing ? "ปิดตัวอย่าง" : "ดูตัวอย่าง"}</button>}
+          {writable && !showing && <button className="pj-primary" onClick={addReal}><Plus size={18}/>เพิ่มโปรเจกต์</button>}
+        </div>
+        {!emptyPhone && <div className="pjp-stats" role="group" aria-label="กรองตามสถานะ">
+          {tiles.map(([key, label, n, Icon]) => (
+            <button key={key} className={"pjp-" + key} aria-pressed={group === key && !status}
+              aria-label={label + " " + n + " โครงการ"}
+              onClick={() => { setGroup(group === key ? "all" : key); setStatus(""); }}>
+              <span><Icon size={14}/>{n}</span>
+              {({all:"ทั้งหมด", active:"กำลังทำ", completed:"เสร็จแล้ว", paused:"พักไว้", cancelled:"ยกเลิก"})[key]}
+            </button>
+          ))}
+        </div>}
+      </header> : <header className="pj-head">
         <div className="pj-head-title">
           <span className="pj-illu" aria-hidden>
             <ClipboardList size={46} strokeWidth={1.6} />
@@ -398,9 +429,9 @@ function ProjectList({ ctx, notify, changed }: PageProps) {
             </button>
           ))}
         </div>
-      </header>
+      </header>}
 
-      <div className="pj-toolbar">
+      {!emptyPhone && <div className="pj-toolbar">
         <nav className="pj-views" aria-label="มุมมอง">
           {(
             [
@@ -412,15 +443,51 @@ function ProjectList({ ctx, notify, changed }: PageProps) {
           ).map(([key, label, Icon]) => (
             <button key={key} className={view === key ? "on" : ""} onClick={() => setView(key)} aria-pressed={view === key}>
               <Icon size={15} />
-              {label}
+              {phone ? ({overview:"ภาพรวม", timeline:"ไทม์ไลน์", calendar:"ปฏิทิน", report:"รายงาน"})[key] : label}
             </button>
           ))}
         </nav>
         <div className="pj-tools">
           <label className="pj-search">
             <Search size={15} />
-            <input placeholder="ค้นหาโครงการ..." aria-label="ค้นหาโครงการ" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input placeholder={phone ? "ค้นหาโปรเจกต์" : "ค้นหาโครงการ..."} aria-label="ค้นหาโครงการ" value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
+          {phone ? <>
+            <button className={"pj-tool" + (filters || sort !== "recent" ? " on" : "")} aria-label="ตัวกรองและจัดเรียง"
+              onClick={() => setFilterOpen(true)}><ListFilter size={19}/>{filters || sort !== "recent" ? <i/> : null}</button>
+            {view === "overview" && <button className="pj-tool" onClick={() => setLayout(layout === "grid" ? "list" : "grid")}
+              aria-label={layout === "grid" ? "มุมมองรายการ" : "มุมมองการ์ด"}>
+              {layout === "grid" ? <List size={18}/> : <LayoutGrid size={18}/>}
+            </button>}
+            {filterOpen && <Modal title="ตัวกรองและจัดเรียง" onClose={() => setFilterOpen(false)}>
+              <div className="pjp-filters">
+                <label>สถานะ
+                  <select value={status || (group === "all" ? "" : group === "active" ? "ongoing" : group)} onChange={e => {
+                    const val = e.target.value;
+                    if (val === "ongoing" || val === "completed" || val === "paused" || val === "cancelled") {
+                      setGroup(val === "ongoing" ? "active" : val);
+                      setStatus("");
+                    } else {
+                      setGroup("all");
+                      setStatus(val);
+                    }
+                  }}>
+                    <option value="">ทุกสถานะ</option>
+                    <option value="ongoing">กำลังทำ · รวมวางแผนและรอตรวจทาน</option>
+                    {statusOrder.map(k => <option key={k} value={k}>{statusOf(k).label}</option>)}
+                  </select>
+                </label>
+                <label>จัดเรียงตาม
+                  <select value={sort} onChange={e => setSort(e.target.value as keyof typeof sorts)}>
+                    {Object.entries(sorts).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                </label>
+                <label className="pj-check"><input type="checkbox" checked={onlyStarred} onChange={e => setOnlyStarred(e.target.checked)}/>เฉพาะที่ติดดาว</label>
+                <button className="primary" onClick={() => setFilterOpen(false)}>แสดง {rows.length} โปรเจกต์</button>
+                <button className="secondary" onClick={resetFilters}>ล้างตัวกรอง</button>
+              </div>
+            </Modal>}
+          </> : <>
           <div className="pj-pop-wrap">
             <button className={"pj-tool" + (filters ? " on" : "")} onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen}>
               <ListFilter size={15} />
@@ -495,12 +562,20 @@ function ProjectList({ ctx, notify, changed }: PageProps) {
               เพิ่มโครงการ
             </button>
           )}
+          </>}
         </div>
-      </div>
+      </div>}
 
       {showing && <SampleBanner onClose={() => setPreview(false)} onAdd={writable ? addReal : undefined} />}
       {error && <p className="form-error">{error}</p>}
-      {!shown.projects.length ? (
+      {emptyPhone ? (
+        <section className="pjp-empty">
+          <div aria-hidden><FolderKanban size={36}/><CircleCheck size={23}/></div>
+          <h2>ยังไม่มีโปรเจกต์</h2>
+          <p>{writable ? "แตะ “เพิ่มโปรเจกต์” ด้านบนเพื่อเริ่มต้น" : "โปรเจกต์ของทีมจะแสดงที่นี่"}</p>
+          <span><CalendarDays size={15}/>กำหนดเวลา<Wallet size={15}/>งบประมาณ<ChartGantt size={15}/>ความคืบหน้า</span>
+        </section>
+      ) : !shown.projects.length ? (
         <section className="pj-card">
           <Empty
             title="ยังไม่มีโครงการ"
@@ -517,13 +592,14 @@ function ProjectList({ ctx, notify, changed }: PageProps) {
         </section>
       ) : !rows.length ? (
         <section className="pj-card">
-          <Empty title="ไม่พบโครงการที่ตรงกับเงื่อนไข" />
+          <Empty title="ไม่พบโครงการที่ตรงกับเงื่อนไข" action={phone ? <button className="secondary" onClick={() => { resetFilters(); setSearch(""); }}>ดูทั้งหมด</button> : undefined} />
         </section>
       ) : view === "overview" ? (
-        layout === "grid" ? (
+        phone || layout === "grid" ? (
           <div className="pj-grid">
             {rows.map((p) => (
               <ProjectTile
+                phoneLayout={phone ? layout : undefined}
                 key={p.id}
                 p={p}
                 sample={showing}
@@ -638,6 +714,7 @@ function stageText(p: ProjectCard) {
 }
 
 function ProjectTile({
+  phoneLayout,
   p,
   sample,
   starred,
@@ -646,6 +723,7 @@ function ProjectTile({
   edit,
   archive,
 }: {
+  phoneLayout?: "grid" | "list";
   p: ProjectCard;
   sample?: boolean;
   starred: boolean;
@@ -655,6 +733,39 @@ function ProjectTile({
   archive?: () => void;
 }) {
   const tone = statusOf(p.status).tone;
+  if (phoneLayout) return (
+    <article className={"pjp-item pjp-" + phoneLayout}>
+      <div className="pjp-line">
+        <button className="pjp-open" onClick={open} aria-label={"เปิด " + p.name}>
+          {phoneLayout === "grid" && <Cover project={p}/>}
+          <span><strong>{p.name}</strong><small>{p.code && p.code + " · "}{p.endDate ? "ครบกำหนด " + thDate(p.endDate) : p.startDate ? "เริ่ม " + thDate(p.startDate) : "ยังไม่กำหนดวัน"}</small></span>
+        </button>
+        <button className={"pj-icon-btn" + (starred ? " starred" : "")} aria-label={starred ? "เลิกติดดาว" : "ติดดาว"} aria-pressed={starred} disabled={sample} onClick={star}>
+          <Star size={17} fill={starred ? "currentColor" : "none"}/>
+        </button>
+        <CardMenu open={open} edit={edit} archive={archive} note={sample ? SAMPLE_LOCKED : undefined}/>
+      </div>
+      <div className="pj-progress-row">
+        <StatusChip status={p.status}/>
+        <Bar value={p.progress} tone={tone === "done" || tone === "paused" || tone === "cancel" ? tone : "accent"}/>
+        <b>{p.progress}%</b>
+      </div>
+      {phoneLayout === "grid" && <details>
+        <summary><span>{p.owner ? <><Avatar person={p.owner} size={22}/><small>{p.owner.name}</small></> : <><UserRound size={15}/>ยังไม่มีผู้ดูแล</>}</span>
+          <b>{p.budget ? "งบ ฿" + money(p.budget) : "รายละเอียด"}</b><ChevronRight size={15}/>
+        </summary>
+        <div className="pjp-more">
+          {p.subtitle && <span>{p.subtitle}</span>}
+          <span>{range(p.startDate,p.endDate)}</span>
+          {stageText(p) && <span>ขั้นตอน · {stageText(p)}</span>}
+          {p.team.length > 0 && <AvatarStack people={p.team}/>}
+          <span>งบประมาณ {p.budget ? baht(p.budget) : "—"}</span>
+          <span>เป้าการขาย {p.salesTarget ? baht(p.salesTarget) : "—"} · ยอดขาย {p.sales ? baht(p.sales) : "—"}</span>
+          <button className="pj-link" onClick={open}>ดูโปรเจกต์ <ChevronRight size={15}/></button>
+        </div>
+      </details>}
+    </article>
+  );
   return (
     <article className="pj-tile-card">
       <div className="pj-tile-media">
