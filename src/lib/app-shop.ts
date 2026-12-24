@@ -1,5 +1,6 @@
 // EliteFlow App Shop: AI characters and themes (buy once) and business-type systems (monthly), paid with coins.
 // Works in demo mode (JSON store) and on Supabase (RPCs shop_buy / shop_activate in 0044_app_shop.sql).
+import { portraits } from "./portraits";
 import { z } from "zod";
 import { supabaseServer } from "./supabase/server";
 import { demoRead, demoMutate, demoAudit, type DemoState } from "./demo";
@@ -32,6 +33,11 @@ export type ShopItem = {
 // Mirrors the seed in 0044_app_shop.sql; the database price is the one charged.
 export const shopCatalog: ShopItem[] = [
   { id: "nong_flow", kind: "character", name: "น้องโฟลว์", subtitle: "ผู้ช่วยประจำ EliteFlow", description: "ผู้ช่วยตัวกลมสีม่วง ใจดี ตอบไว ใช้ได้ฟรีทุกบริษัท", voice: "เป็นกันเอง สุภาพ ใช้คำง่าย", price_coins: 0, period: "once", features: ["ฟรี", "ใช้ได้ทุกแผนก"] },
+  ...portraits.map((p): ShopItem => ({
+    id: p.id, kind: "character", name: p.name, subtitle: p.look,
+    description: `ผู้ช่วย AI แบบสมจริง · ${p.style}`, voice: "ใช้เสียงเดิมของระบบ",
+    price_coins: p.price, period: "once", features: ["ภาพคนสมจริง", "ผู้" + p.gender, p.id.slice(9)],
+  })),
   { id: "siri_style", kind: "character", name: "Siri Style", subtitle: "เลขาสาวมืออาชีพ", description: "เลขาสาวยิ้มหวาน จัดการตารางงานและสรุปงานให้อย่างเป็นระเบียบ", voice: "นุ่มนวล สุภาพ ลงท้ายด้วยค่ะ", price_coins: 300, period: "once", popular: true, features: ["น้ำเสียงสุภาพ", "เหมาะกับงานบริการลูกค้า"] },
   { id: "elite_style", kind: "character", name: "Elite Style", subtitle: "ที่ปรึกษาธุรกิจ", description: "หนุ่มใส่แว่นสุขุม ตอบตรงประเด็น เน้นตัวเลขและข้อสรุป", voice: "กระชับ มั่นใจ ลงท้ายด้วยครับ", price_coins: 300, period: "once", features: ["สรุปตัวเลขเก่ง", "เหมาะกับผู้บริหาร"] },
   { id: "neo_anime", kind: "character", name: "Neo Anime", subtitle: "สาวอนิเมะหูแมว", description: "สาวผมชมพูใส่หูฟังหูแมว สดใส ให้กำลังใจทีมทุกวัน", voice: "สดใส ร่าเริง มีอีโมจิ", price_coins: 250, period: "once", features: ["สไตล์อนิเมะ", "ทีมสายครีเอทีฟชอบ"] },

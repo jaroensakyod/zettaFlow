@@ -10,6 +10,7 @@ import { uploadFile } from "./platform";
 import { deptLabels } from "./home-dashboard";
 import { FlowMascot, type FlowAct, type FlowMood } from "./mascot";
 import { useActiveCharacter } from "./theme-apply";
+import { portraitFor } from "@/lib/portraits";
 import { CharacterArt } from "./app-shop";
 
 // Browser speech APIs (Chrome / Edge / Safari). Minimal typing: not every TS DOM lib ships these.
@@ -57,6 +58,8 @@ export function FlowAssistant({
   notify: (s: string) => void;
 }) {
   const character = useActiveCharacter();
+  const portrait = portraitFor(character);
+  const assistantName = portrait?.name ?? "น้องโฟลว์";
   const [open, setOpen] = useState(false),
     // Read lazily: the panel starts closed, so this never changes the server-rendered markup.
     [messages, setMessages] = useState<Msg[]>(load),
@@ -379,7 +382,7 @@ export function FlowAssistant({
               <button aria-label="ปิดคำทักทาย" onClick={() => setHello(false)}>
                 <X size={12} />
               </button>
-              <strong>สวัสดีค่ะ น้องโฟลว์เอง</strong>
+              <strong>{portrait ? "สวัสดี ยินดีช่วยงานคุณ" : "สวัสดีค่ะ น้องโฟลว์เอง"}</strong>
               <span>ถามเรื่องงาน เอกสาร หรือให้เปิดหน้าไหนก็ได้นะคะ</span>
             </div>
           )}
@@ -388,13 +391,13 @@ export function FlowAssistant({
               if (el) charRef.current = el;
             }}
             className="flow-fab"
-            aria-label="เปิดผู้ช่วย AI น้องโฟลว์"
+            aria-label={"เปิดผู้ช่วย AI " + assistantName}
             onClick={() => {
               setOpen(true);
               setHello(false);
             }}
           >
-            <FlowMascot size={84} animated mood="idle" act={act} />
+            {portrait ? <CharacterArt id={character} size={76} framed={false} /> : <FlowMascot size={84} animated mood="idle" act={act} />}
             <span className="flow-fab-shadow" />
           </button>
         </div>
@@ -402,7 +405,7 @@ export function FlowAssistant({
       {/* phones and tablets only: dims the page behind the chat card; tap to close */}
       {open && <button className="flow-scrim" aria-label="ปิดผู้ช่วย" tabIndex={-1} onClick={() => setOpen(false)} />}
       {open && (
-        <aside className="flow-panel" role="dialog" aria-label="ผู้ช่วย AI น้องโฟลว์">
+        <aside className="flow-panel" role="dialog" aria-label={"ผู้ช่วย AI " + assistantName}>
           <header className="flow-head">
             <span
               className="flow-head-char"
@@ -417,7 +420,7 @@ export function FlowAssistant({
               )}
             </span>
             <div>
-              <strong>น้องโฟลว์</strong>
+              <strong>{assistantName}</strong>
               <span>
                 <i className={mood} />
                 {status}
@@ -427,7 +430,7 @@ export function FlowAssistant({
               className="icon-button"
               aria-label={voiceOn ? "ปิดเสียงตอบ" : "เปิดเสียงตอบ"}
               aria-pressed={voiceOn}
-              title={voiceOn ? "ปิดเสียงตอบ" : "ให้น้องโฟลว์พูดตอบ"}
+              title={voiceOn ? "ปิดเสียงตอบ" : "ให้" + assistantName + "พูดตอบ"}
               onClick={toggleVoice}
             >
               {voiceOn ? <Volume2 size={18} /> : <VolumeX size={18} />}
@@ -455,11 +458,11 @@ export function FlowAssistant({
           >
             {!messages.length && (
               <div className="flow-empty">
-                <FlowMascot size={120} animated mood={mood === "idle" ? "happy" : mood} />
-                <strong>วันนี้ให้น้องโฟลว์ช่วยอะไรดีคะ?</strong>
+                {portrait ? <CharacterArt id={character} size={110} framed={false} /> : <FlowMascot size={120} animated mood={mood === "idle" ? "happy" : mood} />}
+                <strong>วันนี้ให้{assistantName}ช่วยอะไรดี?</strong>
                 <span>พิมพ์หรือกดไมค์คุยได้เลย ถามงานค้าง ใบแจ้งหนี้ สต็อก ยอดขาย สั่งสร้างงาน หรือแนบเอกสารให้สรุปก็ได้</span>
                 <span className="flow-empty-fb">
-                  <MessageSquareHeart size={15} /> เจอปัญหา หรืออยากให้ EliteFlow มีอะไรเพิ่ม บอกน้องโฟลว์ได้เลยนะคะ น้องจะส่งต่อให้ทีมพัฒนาค่ะ
+                  <MessageSquareHeart size={15} /> เจอปัญหา หรืออยากให้ EliteFlow มีอะไรเพิ่ม บอก{assistantName}ได้เลย เราจะส่งต่อให้ทีมพัฒนาค่ะ
                 </span>
               </div>
             )}
@@ -584,7 +587,7 @@ export function FlowAssistant({
             {busy && (
               <div className="flow-row bot">
                 {botAv}
-                <div className="flow-bot flow-typing" aria-label="น้องโฟลว์กำลังพิมพ์">
+                <div className="flow-bot flow-typing" aria-label={assistantName + "กำลังพิมพ์"}>
                   <i />
                   <i />
                   <i />
@@ -623,13 +626,13 @@ export function FlowAssistant({
                 }}
               />
               <label className="sr-only" htmlFor="flow-text">
-                พิมพ์ถามน้องโฟลว์
+                พิมพ์ถาม{assistantName}
               </label>
               <input
                 id="flow-text"
                 ref={inputRef}
                 maxLength={1500}
-                placeholder={listening ? "กำลังฟัง… พูดได้เลยค่ะ" : "พิมพ์ หรือกดไมค์คุยกับน้องโฟลว์…"}
+                placeholder={listening ? "กำลังฟัง… พูดได้เลยค่ะ" : "พิมพ์ หรือกดไมค์คุยกับ" + assistantName + "…"}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
               />
@@ -648,7 +651,7 @@ export function FlowAssistant({
                 <Send size={17} />
               </button>
             </form>
-            <p className="flow-note">น้องโฟลว์จะถามยืนยันก่อนบันทึกอะไรทุกครั้ง · {ctx.company.name}</p>
+            <p className="flow-note">{assistantName}จะถามยืนยันก่อนบันทึกอะไรทุกครั้ง · {ctx.company.name}</p>
           </div>
         </aside>
       )}

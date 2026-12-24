@@ -9,6 +9,7 @@ import {
   Store, UsersRound, UtensilsCrossed, type LucideIcon,
 } from "lucide-react";
 import type { Context } from "@/lib/types";
+import { portraitFor } from "@/lib/portraits";
 import type { ShopItem, PurchaseRow } from "@/lib/app-shop";
 import { departmentMenu, departmentLocked, PACKAGE_DEPARTMENTS, SHOP_DEPARTMENTS, type DepartmentMenu } from "@/lib/departments";
 import { subscriptionActive, type Subscription } from "@/lib/billing";
@@ -247,6 +248,15 @@ const characterSvg: Record<string, ReactNode> = {
 };
 /** A character's portrait (inline SVG, no external images). */
 export function CharacterArt({ id, size = 96, framed = true }: { id: string; size?: number; framed?: boolean }) {
+  const portrait = portraitFor(id);
+  if (portrait) {
+    // Inset the crop slightly so adjacent cells never bleed into small icons.
+    const position = (cell: number) => ((cell + 0.5) * 102 - 50) / 308 * 100 + "%";
+    return <span role="img" aria-label={portrait.name} className="as-char-art as-portrait" style={{
+      width: size, height: size, borderRadius: framed ? 14 : "50%",
+      backgroundPosition: position(portrait.tile % 4) + " " + position(Math.floor(portrait.tile / 4)),
+    }} />;
+  }
   const art =
     id === "nong_flow" || !characterSvg[id] ? (
       <FlowMascot size={size * 0.82} />
@@ -499,6 +509,7 @@ function BuyDialog({ ctx, data, buying, onClose, notify }: { ctx: Context; data:
 }
 
 const greeting = (i: Item) =>
+  portraitFor(i.id) ? `สวัสดี ยินดีต้อนรับ วันนี้ให้${i.name}ช่วยเรื่องอะไรดี` :
   i.id === "siri_style" || i.id === "neo_anime" || i.id === "mochi_cat"
     ? "สวัสดีค่ะ วันนี้มีเอกสารรออนุมัติ 3 รายการ ให้ช่วยสรุปไหมคะ?"
     : i.id === "elitebot"
@@ -923,12 +934,15 @@ function PhoneShop({ data, tab, go, navigate, actions, openDept, topup, error, q
   query: string; setQuery: (value: string) => void;
 }) {
   const [menu, setMenu] = useState(false);
+  const [style, setStyle] = useState("ทั้งหมด");
   const needle = query.trim().toLowerCase();
   const match = (words: string[]) => !needle || words.join(" ").toLowerCase().includes(needle);
   const featured = tab === "rec" && !needle;
   const visible = (kind: ShopTab) => tab === "rec" || tab === "all" || tab === kind;
   const items = (data?.items || []).filter(i => match([i.name, i.subtitle, i.description, ...i.features]));
-  const chars = visible("characters") ? items.filter(i => i.kind === "character") : [];
+  const characters = visible("characters") ? items.filter(i => i.kind === "character") : [];
+  const chars = characters.filter(i => tab !== "characters" || style === "ทั้งหมด" ||
+    (style === "สมจริง" ? !!portraitFor(i.id) : !portraitFor(i.id)));
   const themes = visible("themes") ? items.filter(i => i.kind === "theme") : [];
   const systems = visible("systems") ? items.filter(i => i.kind === "system") : [];
   const departments = visible("departments") ? departmentMenu.filter(d => {
@@ -937,6 +951,7 @@ function PhoneShop({ data, tab, go, navigate, actions, openDept, topup, error, q
   }).sort((x,y) => Number(openDept(y)) - Number(openDept(x))) : [];
   const choose = (next: ShopTab) => {
     setQuery("");
+    setStyle("ทั้งหมด");
     go(next);
     window.scrollTo(0, 0);
   };
@@ -963,6 +978,10 @@ function PhoneShop({ data, tab, go, navigate, actions, openDept, topup, error, q
         <Icon size={19}/>{label}
       </button>)}
     </nav>
+    {tab === "characters" && <div className="sm-looks" role="group" aria-label="รูปแบบผู้ช่วย">
+      {["ทั้งหมด", "สมจริง", "การ์ตูน"].map(label =>
+        <button key={label} aria-pressed={style === label} onClick={() => setStyle(label)}>{label}</button>)}
+    </div>}
     {error && <p className="form-error">{error}</p>}
     {!data && !error && <p role="status">กำลังโหลด…</p>}
     {tab === "history" ? <PurchaseHistory data={data}/> : data && <>

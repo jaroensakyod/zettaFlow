@@ -46,6 +46,9 @@ test("app shop: coins, buy once, monthly renew, activate only owned, roles", asy
     await rejects(db.query("select shop_activate($1,'theme','modern_purple')", [c]), /เฉพาะเจ้าของหรือผู้จัดการ/);
     // owner buys a character; the second purchase is refused and nothing more is charged
     await login(owner, "owner@test.local");
+    await db.query("select shop_activate($1,'character','portrait_mali')", [c]);
+    await rejects(db.query("select shop_activate($1,'character','portrait_mint')", [c]), /ยังไม่ได้ซื้อ/);
+    assert.equal(await balance(db, c), 2000);
     await db.query("select shop_buy($1,'siri_style')", [c]);
     await rejects(db.query("select shop_buy($1,'siri_style')", [c]), /ซื้อรายการนี้แล้ว/);
     await rejects(db.query("select shop_buy($1,'modern_purple')", [c]), /ฟรี/);

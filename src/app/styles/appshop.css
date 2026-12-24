@@ -1381,3 +1381,26 @@
   .sm-shop .as-dept .as-chip { padding-inline: 3px; }
   .sm-shop .as-dept .as-chip svg { display: none; }
 }
+
+.as-portrait {
+  background: url("/ai-portraits.webp") no-repeat;
+  background-size: 408% 408%;
+}
+.as-char-top .as-portrait, .sm-shop .as-char-top .as-portrait {
+  height: auto !important;
+  aspect-ratio: 1;
+}
+.flow-head-char .as-portrait { max-width: 100%; max-height: 100%; }
+.flow-fab .as-portrait { box-shadow: 0 0 0 3px white, 0 0 0 5px #8858ee, 0 8px 20px #5227af38; }
+.sm-looks { display: flex; gap: 6px; }
+.sm-looks button {
+  flex: 1; min-height: 40px; border-radius: 22px; color: var(--as-ink);
+  background: var(--as-card); border: 1px solid var(--as-line); font: inherit; font-size: 13px;
+}
+.sm-looks button[aria-pressed=true] { background: var(--as-soft); color: var(--as-violet); border-color: currentColor; font-weight: 600; }
+@media (max-width: 640px) {
+  .as-preview-char:has(> .as-portrait) { flex-direction: column; align-items: center; gap: 12px; }
+  .as-preview-char:has(> .as-portrait) > div { width: 100%; text-align: center; }
+  .as-preview-char:has(> .as-portrait) .as-bubble { text-align: left; }
+  .flow-fab .as-portrait { width: 54px !important; height: 54px !important; }
+}
