@@ -842,13 +842,10 @@ function useDeptOpen(data: ShopData | null, unlockAll: boolean) {
   const owned = (data?.modules || []).filter((m) => m.owned).map((m) => m.id);
   return (d: DepartmentMenu) => unlockAll || !departmentLocked(d.id, paid, owned);
 }
-function DeptGrid({ data, a, navigate, unlockAll, query }: { data: ShopData | null; a: ReturnType<typeof useShopActions>; navigate: Nav; unlockAll: boolean; query: string }) {
+function DeptGrid({ data, a, navigate, open, depts }: {
+  data: ShopData | null; a: Actions; navigate: Nav; open: (d: DepartmentMenu) => boolean; depts: DepartmentMenu[];
+}) {
   const modules = data?.modules || [];
-  const open = useDeptOpen(data, unlockAll);
-  const needle = query.trim().toLowerCase();
-  const depts = departmentMenu
-    .filter((d) => !needle || [d.title, d.en, d.subtitle].join(" ").toLowerCase().includes(needle))
-    .sort((x, y) => Number(!open(x)) - Number(!open(y)));
   if (!depts.length) return null;
   return (
     <div className="as-depts grid">
@@ -915,8 +912,99 @@ const shopTabs = [
 ] as const;
 type ShopTab = (typeof shopTabs)[number][0] | "history";
 
+const phoneCategories = [
+  ["rec", "แนะนำ", Star], ["departments", "แผนก", LayoutGrid],
+  ["characters", "ผู้ช่วย AI", Bot], ["themes", "ธีม", Palette], ["systems", "ธุรกิจ", Building2],
+] as const;
+
+function PhoneShop({ data, tab, go, navigate, actions, openDept, topup, error, query, setQuery }: {
+  data: ShopData | null; tab: ShopTab; go: (tab: ShopTab) => void; navigate: Nav; actions: Actions;
+  openDept: (d: DepartmentMenu) => boolean; topup: () => void; error: string;
+  query: string; setQuery: (value: string) => void;
+}) {
+  const [menu, setMenu] = useState(false);
+  const needle = query.trim().toLowerCase();
+  const match = (words: string[]) => !needle || words.join(" ").toLowerCase().includes(needle);
+  const featured = tab === "rec" && !needle;
+  const visible = (kind: ShopTab) => tab === "rec" || tab === "all" || tab === kind;
+  const items = (data?.items || []).filter(i => match([i.name, i.subtitle, i.description, ...i.features]));
+  const chars = visible("characters") ? items.filter(i => i.kind === "character") : [];
+  const themes = visible("themes") ? items.filter(i => i.kind === "theme") : [];
+  const systems = visible("systems") ? items.filter(i => i.kind === "system") : [];
+  const departments = visible("departments") ? departmentMenu.filter(d => {
+    const m = moduleIdOf(d, data?.modules || []);
+    return match([d.title, d.en, d.subtitle, m?.name || "", m?.description || "", ...d.items.map(i => i.label)]);
+  }).sort((x,y) => Number(openDept(y)) - Number(openDept(x))) : [];
+  const choose = (next: ShopTab) => {
+    setQuery("");
+    go(next);
+    window.scrollTo(0, 0);
+  };
+  const more = (next: ShopTab, count: number, limit: number) =>
+    featured && count > limit ? () => choose(next) : undefined;
+  const current = phoneCategories.find(([key]) => key === tab);
+  return <div className="as-main sm-shop">
+    <header className="sm-title">
+      <h1><Store size={22}/>App Shop</h1>
+      <button onClick={() => choose("history")} aria-pressed={tab === "history"}><History size={16}/>ประวัติ</button>
+      <button aria-label="เมนูองค์กร" onClick={() => setMenu(true)}><Settings size={18}/></button>
+    </header>
+    <div className="sm-wallet">
+      <div><small><Coins size={15}/>เหรียญคงเหลือ</small><strong>{data ? money(data.balance) : "—"}</strong></div>
+      <button onClick={topup}>＋ เติมเหรียญ</button>
+    </div>
+    {tab !== "history" && <label className="sm-search">
+      <Search size={18}/>
+      <input type="search" aria-label="ค้นหาใน App Shop" placeholder={tab === "rec" || tab === "all" ? "ค้นหาแผนก ผู้ช่วย AI ธีม หรือระบบ" : "ค้นหาในหมวด" + current?.[1]}
+        value={query} onChange={e => setQuery(e.target.value)}/>
+    </label>}
+    <nav className="sm-cats" aria-label="หมวด App Shop">
+      {phoneCategories.map(([key,label,Icon]) => <button key={key} aria-pressed={tab === key} onClick={() => choose(key)}>
+        <Icon size={19}/>{label}
+      </button>)}
+    </nav>
+    {error && <p className="form-error">{error}</p>}
+    {!data && !error && <p role="status">กำลังโหลด…</p>}
+    {tab === "history" ? <PurchaseHistory data={data}/> : data && <>
+      {tab === "all" && <b>สินค้าทั้งหมด</b>}
+      {!!departments.length && <section>
+        <SectionHead icon={<LayoutGrid size={18}/>} title="แผนก" more={more("departments", departments.length, 4)}/>
+        <DeptGrid data={data} a={actions} navigate={navigate} open={openDept} depts={featured ? departments.slice(0,4) : departments}/>
+      </section>}
+      {!!chars.length && <section>
+        <SectionHead icon={<Bot size={18}/>} title="ผู้ช่วย AI" hint="ซื้อครั้งเดียว" more={more("characters", chars.length, 2)}/>
+        <div className="as-grid chars">{(featured ? chars.slice(0,2) : chars).map(i => <CharacterCard key={i.id} item={i} a={actions}/>)}</div>
+      </section>}
+      {!!themes.length && <section>
+        <SectionHead icon={<Palette size={18}/>} title="ธีม" hint="ซื้อครั้งเดียว" more={more("themes", themes.length, 2)}/>
+        <div className="as-grid themes">{(featured ? themes.slice(0,2) : themes).map(i => <ThemeCard key={i.id} item={i} a={actions}/>)}</div>
+      </section>}
+      {!!systems.length && <section>
+        <SectionHead icon={<Building2 size={18}/>} title="ระบบธุรกิจรายเดือน" more={more("systems", systems.length, 2)}/>
+        <div className="as-addons">{(featured ? systems.slice(0,2) : systems).map(i => <AddonCard key={i.id} item={i} a={actions}/>)}</div>
+      </section>}
+      {!departments.length && !chars.length && !themes.length && !systems.length &&
+        <div className="sm-none" role="status">ไม่พบรายการ <button onClick={() => choose("rec")}>กลับไปดูรายการแนะนำ</button></div>}
+      {featured && <button className="as-ghost sm-all" onClick={() => choose("all")}>ดูสินค้าทั้งหมด <ChevronRight size={16}/></button>}
+      {!data.canBuy && <p className="note">เจ้าของหรือผู้จัดการเป็นผู้ซื้อและเปลี่ยนธีม/คาแรกเตอร์ได้</p>}
+    </>}
+    {menu && <Modal title="เมนูองค์กร" onClose={() => setMenu(false)}>
+      <div className="sm-menu"><ShopNav current={tab === "history" ? "history" : tab === "characters" ? "characters" : tab === "systems" ? "addons" : "store"}
+        activeDepts={departmentMenu.filter(openDept).length} navigate={view => { setMenu(false); setQuery(""); navigate(view); }}/></div>
+    </Modal>}
+  </div>;
+}
+
 export function AppShop({ ctx, navigate, notify, unlockAll = false, defaultTab }: { ctx: Context; navigate: Nav; notify: Notify; unlockAll?: boolean; defaultTab?: ShopTab }) {
   const params = useSearchParams();
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 640px)");
+    const sync = () => setPhone(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
   const raw = params.get("tab") || defaultTab || "rec";
   const tab: ShopTab = raw === "addons" ? "systems" : raw === "history" || shopTabs.some(([k]) => k === raw) ? (raw as ShopTab) : "rec";
   const { data, error } = useShop();
@@ -953,6 +1041,12 @@ export function AppShop({ ctx, navigate, notify, unlockAll = false, defaultTab }
     }
     navigate("store?tab=" + (item?.kind === "theme" ? "themes" : tab));
   }, [buyParam, data, a, navigate, notify, tab]);
+  if (phone) return <div className="as-page sm-page">
+    <PhoneShop data={data} tab={tab} go={go} navigate={navigate} actions={a} openDept={deptOpen}
+      topup={() => setTopup(true)} error={error} query={q} setQuery={setQ}/>
+    {a.dialogs}
+    {topup && <TopupDialog ctx={ctx} onClose={() => setTopup(false)} />}
+  </div>;
   const show = (t: ShopTab) => tab === t || tab === "all" || (tab === "rec" && t !== "systems");
   // แผนก: the department systems are sold right here (top of แนะนำ, their own tab, and ทั้งหมด).
   const showDepts = tab === "departments" || tab === "rec" || tab === "all";
@@ -1016,7 +1110,9 @@ export function AppShop({ ctx, navigate, notify, unlockAll = false, defaultTab }
                   hint="แผนกที่ใช้งานอยู่ขึ้นก่อน · แผนกที่ล็อกกดซื้อระบบได้ที่นี่ (ซื้อครั้งเดียว ใช้ได้ตลอด)"
                   more={tab === "departments" ? undefined : () => go("departments")}
                 />
-                <DeptGrid data={data} a={a} navigate={navigate} unlockAll={unlockAll} query={q} />
+                <DeptGrid data={data} a={a} navigate={navigate} open={deptOpen}
+                  depts={departmentMenu.filter(d => !needle || [d.title, d.en, d.subtitle].join(" ").toLowerCase().includes(needle))
+                    .sort((x, y) => Number(deptOpen(y)) - Number(deptOpen(x)))} />
               </section>
             )}
             {show("characters") && !!chars.length && (

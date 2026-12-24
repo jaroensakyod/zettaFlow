@@ -1297,3 +1297,87 @@
   font-size: 11px;
   color: var(--as-muted, var(--muted));
 }
+
+/* Mobile storefront */
+@media (max-width: 640px) {
+  .workspace-body:has(.sm-shop) ~ .flow-fab-wrap { position: static; justify-content: flex-end; padding: 0 18px 30px; }
+  .as-page.sm-page, .sm-shop, .sm-shop .as-addons { grid-template-columns: minmax(0,1fr); min-width: 0; gap: 12px; }
+  .sm-title, .sm-title h1, .sm-wallet, .sm-wallet small, .sm-search { display: flex; align-items: center; gap: 8px; }
+  .sm-title h1 { margin: 0 auto 0 0; font-size: 22px; letter-spacing: -.6px; }
+  .sm-title svg, .sm-search svg { color: var(--as-violet); flex: none; }
+  .sm-title button, .sm-search {
+    background: var(--as-card); border: 1px solid var(--as-line); color: var(--as-ink);
+    border-radius: 14px; padding: 0 11px; font-size: 12px; min-height: 40px; margin: 0;
+  }
+  .sm-title button[aria-pressed=true] { background: var(--as-soft); color: var(--as-violet); }
+  .sm-wallet {
+    justify-content: space-between; color: #fff; padding: 13px 16px; border-radius: 20px;
+    background: repeating-radial-gradient(circle at 97% -115%,transparent 0 16px,#ffffff12 17px 18px),
+      radial-gradient(ellipse at 85% 140%,#c796ff,transparent 65%),linear-gradient(112deg,#412097,#7438ec);
+    box-shadow: 0 7px 17px #5328b31c;
+  }
+  .sm-wallet small { font-size: 12px; font-weight: 600; }
+  .sm-wallet svg { color: #ffde84; }
+  .sm-wallet strong { display: block; margin-top: 2px; font-size: clamp(20px,6vw,26px); line-height: 1.25; overflow-wrap: anywhere; }
+  .sm-wallet button { background: white; color: #5728bb; border-radius: 13px; padding: 0 12px; min-height: 41px; flex: none; font-size: 13px; font-weight: 700; }
+  .sm-search { min-width: 0; padding-inline: 13px; }
+  .sm-search:focus-within { border-color: var(--as-violet); }
+  .sm-search input { width: 100%; min-width: 0; background: none; border: 0; padding: 0; margin: 0; box-shadow: none; font-size: 16px; height: 42px; }
+  .sm-search input::placeholder { font-size: 13px; }
+  .sm-cats { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 3px; }
+  .sm-cats button {
+    flex-direction: column; padding: 8px 0; gap: 5px; border-radius: 15px; background: transparent;
+    color: var(--as-ink); font-size: clamp(11px,3.1vw,13px); font-weight: 600; min-width: 0;
+  }
+  .sm-cats svg { color: var(--as-violet); }
+  .sm-cats button[aria-pressed=true] { background: var(--as-violet); color: var(--th-on-accent,white); box-shadow: var(--as-line) 0 5px 12px; }
+  .sm-cats button[aria-pressed=true] svg { color: inherit; }
+  .sm-shop .as-section-head { gap: 4px; margin: 3px 0 8px; }
+  .sm-shop .as-section-head h2 { font-size: 16px; }
+  .sm-shop .as-hint { font-size: 11px; padding: 2px 6px; }
+  .sm-shop .as-more { padding: 5px 0 5px 8px; font-size: 12px; }
+  .sm-shop .as-depts.grid, .sm-shop .as-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+  .sm-shop :is(.as-char,.as-theme,.as-addon,.as-dept) { min-width: 0; border-radius: 17px; box-shadow: 0 4px 14px #37247708; }
+  .sm-shop .as-dept { align-items: center; justify-content: flex-start; padding: 10px 8px; gap: 7px; min-height: 74px; white-space: normal; }
+  .sm-shop .as-dept-icon { width: clamp(29px,9vw,39px); height: clamp(29px,9vw,39px); border-radius: 11px; }
+  .sm-shop .as-dept-icon svg { width: 18px; }
+  .sm-shop .as-dept-text b { font-size: clamp(12px,3.4vw,14px); line-height: 1.35; color: var(--as-ink); }
+  .sm-shop .as-dept-text em, .sm-shop .as-dept-text small { display: none; }
+  .sm-shop .as-chip { max-width: 100%; width: auto; padding: 3px 6px; font-size: 11px; gap: 3px; white-space: normal; }
+  .sm-shop .as-chip svg { flex: none; }
+  .sm-shop :is(.as-char,.as-theme) { grid-template-columns: minmax(0,1fr); padding: 8px; align-content: start; gap: 6px; }
+  .sm-shop .as-char-top .as-char-art { height: clamp(98px,28vw,135px) !important; }
+  .sm-shop .as-char-art svg { max-height: 100%; max-width: 100%; }
+  .sm-shop .as-theme-name { justify-content: center; text-align: center; }
+  .sm-shop .as-theme-name b, .sm-shop .as-char > b { overflow-wrap: anywhere; font-size: 13px; }
+  .sm-shop .as-theme .as-dots { display: none; }
+  .sm-shop .as-theme .as-theme-mock { height: clamp(78px,23vw,110px); }
+  .sm-shop .as-card-actions { display: grid; grid-template-columns: 1.15fr 1fr; gap: 5px; }
+  .sm-shop .as-theme .as-price { grid-column: 1/-1; justify-content: center; }
+  .sm-shop .as-price { font-size: 12px; }
+  .sm-shop .as-card-actions > :is(button,.as-chip) { min-height: 38px; width: 100%; font-size: 12px; padding: 3px; justify-content: center; border-radius: 11px; gap: 2px; }
+  .sm-shop .as-char .as-ghost svg { display: none; }
+  .sm-shop .as-addon { grid-template-columns: auto minmax(0,1fr); }
+  .sm-shop .as-addon .as-cover { width: 62px; height: 62px; }
+  .sm-shop .as-addon .as-card-actions button { font-size: 13px; gap: 5px; }
+  .sm-all { min-height: 44px; }
+  .sm-none { text-align: center; padding: 24px; font-size: 14px; }
+  .sm-none button { display: flex; color: var(--as-violet); background: var(--as-soft); margin: 10px auto; padding: 10px; border-radius: 12px; }
+  .sm-menu .as-nav { padding: 0; border: 0; }
+  .sm-menu .as-nav-list { display: grid; grid-template-columns: minmax(0,1fr); }
+  .sm-menu .as-nav-item { width: 100%; min-height: 42px; }
+  .sm-shop .as-table, .sm-shop .as-table tbody { display: block; }
+  .sm-shop .as-table thead { display: none; }
+  .sm-shop .as-table tr { display: grid; grid-template-columns: minmax(0,1fr) auto; padding: 10px; border-bottom: 1px solid var(--as-line); }
+  .sm-shop .as-table td { padding: 2px; border: none; white-space: normal; overflow-wrap: anywhere; }
+  .sm-shop .as-table td:first-child { grid-row: 2; font-size: 11px; color: var(--as-muted); }
+  .sm-shop .as-table td:nth-child(3) { grid-row: 2; text-align: right; font-size: 11px; }
+  .sm-shop .as-table td.num { grid-area: 1/2; }
+  .as-preview-foot, .as-buy { flex-wrap: wrap; }
+  .as-preview, .as-preview-char > div { min-width: 0; grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 360px) {
+  .sm-shop .as-dept { gap: 5px; padding-inline: 5px; }
+  .sm-shop .as-dept .as-chip { padding-inline: 3px; }
+  .sm-shop .as-dept .as-chip svg { display: none; }
+}
