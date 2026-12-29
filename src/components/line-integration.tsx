@@ -33,7 +33,6 @@ import {
   Megaphone,
   MessageCircle,
   Monitor,
-  MoreHorizontal,
   Package,
   Pencil,
   Plus,
@@ -228,15 +227,8 @@ function PhoneLineGroup({ g, owner, configured, busy, refresh, open, picked, tog
 export function LineIntegrationPage({ ctx, notify }: { ctx: Context; notify: (s: string) => void }) {
   const allowed = ["owner", "manager"].includes(ctx.member.role),
     owner = ctx.member.role === "owner";
-  const [phone, setPhone] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 640px)");
-    const sync = () => setPhone(media.matches);
-    sync();
-    media.addEventListener("change", sync);
-    return () => media.removeEventListener("change", sync);
-  }, []);
+
   const [data, setData] = useState<LinePageData | null>(null),
     [error, setError] = useState(""),
     [tick, setTick] = useState(0),
@@ -278,38 +270,38 @@ export function LineIntegrationPage({ ctx, notify }: { ctx: Context; notify: (s:
 
   const groups = useMemo(() => {
     if (!view) return [];
-    if (!phone || view.configured || sample) return view.groups;
+    if (view.configured || sample) return view.groups;
     return view.groups.map(g => g.test ? g : { ...g, status: "problem" as const });
-  }, [phone, view, sample]);
+  }, [view, sample]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return groups.filter(
       (g) =>
         (!q || g.search.includes(q)) &&
         (status === "all" ||
-          (status === "connected" && (g.status === "connected" || (phone && g.status === "warn"))) ||
+          (status === "connected" && (g.status === "connected" || (g.status === "warn"))) ||
           (status === "issue" && (g.status === "problem" || g.status === "warn")) ||
           (status === "waiting" && g.waiting > 0) ||
           (status === "test" && g.test)),
     );
-  }, [groups, query, status, phone]);
+  }, [groups, query, status]);
 
   // Check again after returning from LINE without interrupting an unfinished pairing.
   useEffect(() => {
-    if (!allowed || !phone || pairing || sample || !groups.some(g => !g.test && !g.found)) return;
+    if (!allowed || pairing || sample || !groups.some(g => !g.test && !g.found)) return;
     const resume = () => { if (document.visibilityState === "visible") reload(); };
     document.addEventListener("visibilitychange", resume);
     return () => document.removeEventListener("visibilitychange", resume);
-  }, [allowed, phone, pairing, sample, groups, reload]);
-  const simple = phone && groups.length <= 1 && !query && status === "all";
+  }, [allowed, pairing, sample, groups, reload]);
+  const simple = groups.length <= 1 && !query && status === "all";
   if (!allowed)
     return (
       <div className="lp-page">
-        {phone ? <section className="lm-hero">
+        <section className="lm-hero">
           <div className="lm-brand"><LineMark/><h1>เชื่อมต่อ LINE</h1></div>
           <p>ให้เจ้าของบริษัทเชื่อมต่อกลุ่มก่อน จากนั้นส่งข้อความในกลุ่มโดยแท็กบอท EliteFlow</p>
           <a className="lm-start" href={botLink} target="_blank" rel="noopener">เพิ่มเพื่อน {LINE_BOT_ID}</a>
-        </section> : <><Hero /><LinePairing ctx={ctx} forms={[]} /></>}
+        </section>
       </div>
     );
 
@@ -345,7 +337,7 @@ export function LineIntegrationPage({ ctx, notify }: { ctx: Context; notify: (s:
   }
   const closeMenu = (e: React.MouseEvent) => e.currentTarget.closest("details")?.removeAttribute("open");
 
-  const stats = phone && view && !view.configured && !sample
+  const stats = view && !view.configured && !sample
     ? { ...view.stats, connected: 0, problems: view.stats.groups } : view?.stats;
   /** Sample rows never reach the API: say so instead of opening / editing / unlinking. */
   const sampleOnly = () => notify("นี่คือข้อมูลตัวอย่าง — เชื่อมต่อกลุ่ม LINE จริงเพื่อจัดการกลุ่ม");
@@ -372,7 +364,7 @@ export function LineIntegrationPage({ ctx, notify }: { ctx: Context; notify: (s:
 
   return (
     <div className="lp-page">
-      {phone && <section className="lm-hero">
+      <section className="lm-hero">
         <div className="lm-brand">
           <i className="lp-hero-logo" aria-hidden><MessageCircle size={30} fill="currentColor"/><b>LINE</b></i>
           <div><h1>เชื่อมต่อ LINE</h1><p>ส่งงานและบันทึกค่าใช้จ่ายจากแชทกลุ่ม</p></div>
@@ -389,34 +381,7 @@ export function LineIntegrationPage({ ctx, notify }: { ctx: Context; notify: (s:
         </> : <p>เจ้าของบริษัทเป็นผู้เชื่อมต่อกลุ่ม LINE</p>}
         {pkg && <a className="lm-plan" href="/workspace/pricing"><Crown size={14}/>{pkg.planName || "แพ็กเกจ"} · {pkg.used} / {limitText} กลุ่ม <ArrowRight size={14}/></a>}
         {sampleToggle}
-      </section>}
-      {!phone && <div className="lp-top">
-        <Hero action={sampleToggle} />
-        <section className={"lp-pkg-card tone-" + (tierTone[pkg?.planId || ""] || "violet")}>
-          <h3>แพ็กเกจเชื่อมต่อ LINE</h3>
-          {!pkg ? (
-            <p className="lp-muted">กำลังโหลด…</p>
-          ) : (
-            <>
-              <div className="lp-pkg-row">
-                <b>
-                  <Crown size={16} /> {pkg.planName || "ยังไม่มีแพ็กเกจ"}
-                  {current ? ` (${current.range})` : ""}
-                </b>
-                <a className="lp-pill-button" href="/workspace/pricing">
-                  จัดการแพ็กเกจ
-                </a>
-              </div>
-              <p className="lp-pkg-used">
-                ใช้งานอยู่ <b>{pkg.used}</b> / {limitText} กลุ่ม{pkg.trial ? " · ช่วงทดลองใช้" : ""}
-              </p>
-              <div className="lp-progress" role="progressbar" aria-valuenow={pkg.used} aria-valuemin={0} aria-valuemax={pkg.limit ?? undefined}>
-                <span style={{ width: pct + "%" }} />
-              </div>
-            </>
-          )}
-        </section>
-      </div>}
+      </section>
 
       {sample && (
         <div className="lp-sample-banner" role="status">
@@ -462,20 +427,20 @@ export function LineIntegrationPage({ ctx, notify }: { ctx: Context; notify: (s:
           <nav className="lp-tabs" role="tablist">
             {tabs.map(([k, label, Icon]) => (
               <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>
-                <Icon size={15} /> {phone ? phoneTabs[k] : label}
+                <Icon size={15} /> {phoneTabs[k]}
               </button>
             ))}
           </nav>
-          {error && <p className="form-error">{error} {phone && <button onClick={reload} disabled={refreshing}>ลองอีกครั้ง</button>}</p>}
+          {error && <p className="form-error">{error} <button onClick={reload} disabled={refreshing}>ลองอีกครั้ง</button></p>}
           {!view ? (
             !error && <Loading />
           ) : tab === "groups" ? (
             <section className={"lp-card lp-groups" + (simple ? " lm-simple" : "") + (sample ? " lp-is-sample" : "")}>
               <div className="lp-card-head">
                 <h2>
-                  {phone ? "กลุ่มของฉัน " : "กลุ่ม LINE ที่เชื่อมต่อ "}
+                  {"กลุ่มของฉัน "}
                   <span className="lp-accent">
-                    {phone ? "(" + groups.length + ")" : "(" + view.package.used + " / " + limitText + ")"}
+                    {"(" + groups.length + ")"}
                   </span>
                   {sample && <span className="sample-badge lp-head-badge">ตัวอย่าง</span>}
                 </h2>
@@ -494,7 +459,7 @@ export function LineIntegrationPage({ ctx, notify }: { ctx: Context; notify: (s:
                       ))}
                     </select>
                   </label>
-                  <button className="icon-button" aria-label="โหลดใหม่" disabled={phone && refreshing} onClick={reload}>
+                  <button className="icon-button" aria-label="โหลดใหม่" disabled={refreshing} onClick={reload}>
                     <RefreshCw size={15} />
                   </button>
                   {owner && (
@@ -504,7 +469,7 @@ export function LineIntegrationPage({ ctx, notify }: { ctx: Context; notify: (s:
                   )}
                 </div>
               </div>
-              {phone && <>
+              <>
                 {!simple && <div className="lm-counts">
                   <button onClick={() => setStatus("all")}>ทั้งหมด {stats?.groups}</button>
                   <button onClick={() => setStatus("issue")}>มีปัญหา {stats?.problems}</button>
@@ -512,7 +477,7 @@ export function LineIntegrationPage({ ctx, notify }: { ctx: Context; notify: (s:
                 </div>}
                 <small className="lp-muted" role="status">{refreshing ? "กำลังตรวจสอบ…" : "เชื่อมต่อสำเร็จ " + stats?.connected + " กลุ่ม · รหัสรอใช้ " + stats?.pending}</small>
                 {!view.configured && !sample && !groups.length && <p className="form-error">ยังไม่ได้ตั้งค่าบอท LINE กรุณาแจ้งผู้ดูแลระบบก่อนเชื่อมต่อ</p>}
-              </>}
+              </>
               {owner && !sample && picked.length > 0 && (
                 <div className="lp-bulk">
                   เลือก {picked.length} กลุ่ม
@@ -524,7 +489,7 @@ export function LineIntegrationPage({ ctx, notify }: { ctx: Context; notify: (s:
                   </button>
                 </div>
               )}
-              {phone && !groups.length ? (
+              {!groups.length ? (
                 <p className="lm-empty">{owner ? "ยังไม่มีกลุ่ม เริ่มที่ปุ่มเชื่อมต่อกลุ่ม LINE ด้านบน" : "ยังไม่มีกลุ่มที่เชื่อมต่อ"}</p>
               ) : !groups.length ? (
                 <Empty
@@ -540,127 +505,13 @@ export function LineIntegrationPage({ ctx, notify }: { ctx: Context; notify: (s:
                 />
               ) : !shown.length ? (
                 <Empty title="ไม่พบกลุ่มที่ตรงกับการค้นหา" />
-              ) : phone ? (
+              ) : (
                 <div className="lm-list">
                   {owner && !sample && shown.length > 1 && <button className="text-button" onClick={() => setPicked(allPicked ? [] : shown.map(g => g.group_id))}>{allPicked ? "ล้างการเลือก" : "เลือกทุกกลุ่ม"}</button>}
                   {shown.map(g => <PhoneLineGroup key={g.group_id} g={g} owner={owner && !sample}
                     configured={view.configured || sample} busy={refreshing} refresh={reload}
                     open={editing => openRow(g.group_id, editing)} picked={picked.includes(g.group_id)}
                     toggle={() => setPicked(p => p.includes(g.group_id) ? p.filter(id => id !== g.group_id) : [...p, g.group_id])}/>)}
-                </div>
-              ) : (
-                <div className="lp-table-wrap">
-                  <table className="lp-table">
-                    <thead>
-                      <tr>
-                        <th className="lp-check">
-                          <input
-                            type="checkbox"
-                            aria-label="เลือกทุกกลุ่ม"
-                            checked={allPicked}
-                            disabled={sample}
-                            onChange={() => setPicked(allPicked ? [] : shown.map((g) => g.group_id))}
-                          />
-                        </th>
-                        <th>กลุ่ม LINE</th>
-                        <th>แผนกที่เชื่อมต่อ</th>
-                        <th>ประเภทข้อมูลที่ดึง</th>
-                        <th>ผู้ส่งงาน (พนักงาน)</th>
-                        <th>ผู้อนุมัติ</th>
-                        <th>สถานะ</th>
-                        <th>จัดการ</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {shown.map((g) => (
-                        <tr key={g.group_id} className={g.test ? "lp-row-test" : ""} onClick={() => openRow(g.group_id, false)}>
-                          <td className="lp-check" onClick={(e) => e.stopPropagation()}>
-                            <input
-                              type="checkbox"
-                              aria-label={"เลือก " + g.title}
-                              checked={picked.includes(g.group_id)}
-                              disabled={sample}
-                              onChange={() => setPicked((p) => (p.includes(g.group_id) ? p.filter((x) => x !== g.group_id) : [...p, g.group_id]))}
-                            />
-                          </td>
-                          <td>
-                            <GroupCell g={g} />
-                          </td>
-                          <td>
-                            <DeptChip g={g} />
-                          </td>
-                          <td className="lp-kinds">
-                            {g.kinds.length ? g.kinds.join(", ") : <span className="lp-muted">{g.templateName || "AI แยกอัตโนมัติ · ยังไม่มีข้อมูล"}</span>}
-                          </td>
-                          <td>
-                            {g.senderCount ? (
-                              <span className="lp-faces">
-                                {g.senders.map((p, i) => (
-                                  <Face key={i} p={p} />
-                                ))}
-                                {g.senderCount > g.senders.length && <em>+{g.senderCount - g.senders.length}</em>}
-                              </span>
-                            ) : (
-                              <span className="lp-muted">ยังไม่มีผู้ส่ง</span>
-                            )}
-                          </td>
-                          <td>
-                            {g.approvers.length ? (
-                              <span className="lp-approver" title={g.approvers.map((a) => `${a.name} (${roleLabel(a)})`).join("\n")}>
-                                <Face p={{ name: g.approvers[0].name, picture: sample ? approverPortrait(g.approvers[0].name) : null }} />
-                                <span>{approverText(g.approvers[0])}</span>
-                                {g.approvers.length > 1 && <em>+{g.approvers.length - 1}</em>}
-                              </span>
-                            ) : (
-                              <span className="lp-muted">{view.adminReady ? "ยังไม่มีผู้อนุมัติที่เชื่อม LINE" : "—"}</span>
-                            )}
-                          </td>
-                          <td>
-                            <StatusChip g={g} />
-                            {g.waiting > 0 && <small className="lp-waiting">รออนุมัติ {g.waiting}</small>}
-                          </td>
-                          <td className="lp-actions" onClick={(e) => e.stopPropagation()}>
-                            {owner && (
-                              <button className="icon-button" aria-label={"ตั้งค่า " + g.title} disabled={sample} title={sample ? "ข้อมูลตัวอย่าง" : undefined} onClick={() => openRow(g.group_id, true)}>
-                                <Pencil size={15} />
-                              </button>
-                            )}
-                            <details className="lp-menu">
-                              <summary aria-label={"เมนู " + g.title}>
-                                <MoreHorizontal size={16} />
-                              </summary>
-                              <div>
-                                <button
-                                  onClick={(e) => {
-                                    closeMenu(e);
-                                    openRow(g.group_id, false);
-                                  }}
-                                >
-                                  <MessageCircle size={14} /> ดูข้อความในกลุ่ม
-                                </button>
-                                {g.waiting > 0 && !sample && (
-                                  <a href="/workspace/ai-inbox">
-                                    <ListChecks size={14} /> ไปหน้ารออนุมัติ
-                                  </a>
-                                )}
-                                {owner && !sample && (
-                                  <button
-                                    className="danger-text"
-                                    onClick={(e) => {
-                                      closeMenu(e);
-                                      unlinkOne(g);
-                                    }}
-                                  >
-                                    <Trash2 size={14} /> ยกเลิกการเชื่อม
-                                  </button>
-                                )}
-                              </div>
-                            </details>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
                 </div>
               )}
             </section>
@@ -748,9 +599,9 @@ export function LineIntegrationPage({ ctx, notify }: { ctx: Context; notify: (s:
         </Modal>
       )}
       {pairing && (
-        <Modal title="เชื่อมต่อกลุ่ม LINE" onClose={() => { setPairing(false); if (phone) reload(); }}>
+        <Modal title="เชื่อมต่อกลุ่ม LINE" onClose={() => { setPairing(false); reload(); }}>
           <div className="lp-pair-modal">
-            <LinePairing ctx={ctx} forms={forms} phone={phone} configured={data?.configured || ctx.demo} finish={() => {
+            <LinePairing ctx={ctx} forms={forms} phone configured={data?.configured || ctx.demo} finish={() => {
               setPairing(false); setQuery(""); setStatus("all"); setTab("groups"); reload();
             }} full={data?.package.limit != null && data.package.used >= data.package.limit} />
           </div>

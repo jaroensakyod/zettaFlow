@@ -1,4 +1,4 @@
-@media (max-width: 640px) {
+@media screen {
   body:has(.dp-sheet[open]) { overflow: hidden; }
   dialog.dp-sheet {
     --dp-bg: var(--th-surface, white);
@@ -72,7 +72,7 @@
   }
 }
 
-@media (max-width: 640px) {
+@media screen {
   dialog.dp-drawer {
     position: fixed; inset: auto 0 0; margin: 0; padding: 0; width: 100%; max-width: none;
     height: 52vh; height: clamp(340px,52dvh,470px); max-height: 65dvh;
@@ -116,4 +116,12 @@
     .dp-drawer[open]::backdrop { animation: dp-enter .22s ease-out; }
     @keyframes dp-rise { from { transform: translateY(100%); } }
   }
+}
+@media (min-width: 641px) {
+  .dp-inner { max-width: 900px; margin-inline: auto; }
+  dialog.dp-drawer { max-width: 820px; margin-inline: auto; }
+  .dp-grid { gap: 18px; }
+  .dp-tile:hover, .dp-links button:hover { background: var(--dp-soft); }
+  .dp-head h2 { font-size: 24px; }
+  .dp-grid .dp-tile { padding-block: 12px; border-radius: 18px; }
 }

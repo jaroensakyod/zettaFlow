@@ -1,12 +1,12 @@
-/* Only the network feed and its composer on phones. */
+/* Shared network feed and post composer. */
 .feed-fields:not([hidden]) { display: contents; }
 
-@media (max-width: 640px) {
+@media screen {
   .li, .feed-sheet {
     --feed-violet: #6739e7;
     --feed-line: #e2e1ed;
   }
-  .li > .li-edge { display: none; }
+  @media (max-width: 640px) { .li > .li-edge { display: none; } }
   .li-main { grid-template-columns: minmax(0, 1fr); }
   .phone-heading, .phone-launch, .phone-author, .phone-filters {
     display: flex;
@@ -222,7 +222,7 @@
   .feed-sheet label textarea { min-height: 80px; }
 }
 
-@media (max-width: 640px) {
+@media screen {
   .story-zone:empty { display: none; }
   .story-zone { min-width: 0; }
   .story-zone .phone-launch { background: transparent; color: var(--th-ink,#221d38); padding: 0 0 12px; border-radius: 0; }
@@ -304,3 +304,13 @@
   .story-line span.timed { animation: story-progress 6s linear forwards; }
   @keyframes story-progress { to { width: 100%; } }
 }
+@media (min-width: 641px) {
+  .modal.feed-sheet[open] { margin: auto; width: min(620px,94vw); border-radius: 24px; }
+  .story-rail { scrollbar-width: thin; }
+  .story-rail::-webkit-scrollbar { display: block; height: 8px; }
+  .story-rail > button { max-width: 135px; }
+  .li-main .li-actions button { font-size: 13px; }
+  .phone-filters { flex-wrap: wrap; }
+}
+@media (min-width: 861px) { .phone-heading button:first-of-type { display: none; } }
+@media (min-width: 1241px) { .phone-heading button:nth-of-type(2) { display: none; } }

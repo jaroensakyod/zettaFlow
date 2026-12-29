@@ -854,7 +854,7 @@
   .cp > .cp-hero:first-child { margin-top: 0; }
 }
 
-@media (max-width: 640px) {
+@media screen {
   .cp { grid-template-columns: minmax(0,1fr); }
   .cp-hero .cp-head {
     grid-template-columns: minmax(0,1fr); justify-items: center; text-align: center;
@@ -914,4 +914,9 @@
   .modal.story-player .story-tools .highlight-toggle { height: 52px; display: flex; flex-direction: column; gap: 1px; font-size: 10px; }
   .highlight-editor .highlight-remove { color: #b72e52; background: transparent; min-height: 40px; }
   body:has(.highlight-editor[open]) { overflow: hidden; }
+}
+@media (min-width: 641px) {
+  .modal.highlight-editor[open] { max-width: 540px; }
+  .cp-hero .cp-cover-edit { font-size: 14px; gap: 8px; }
+  .cp-hero .cp-tabs button { padding-inline: 22px; }
 }

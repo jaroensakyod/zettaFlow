@@ -1,7 +1,7 @@
 "use client";
 import { SupportViewBanner } from "./support-view";
 import type { SupportView } from "@/lib/support-view";
-import { Suspense, useState, useEffect, useCallback, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { Suspense, useState, useEffect, useCallback, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Users,
@@ -381,7 +381,6 @@ function WorkspaceView({ initialView = "feed", product = "elite" }: WorkspacePro
     [toast, setToast] = useState(""),
     [menu, setMenu] = useState(false),
     [account, setAccount] = useState(false),
-    [menuClosing, setMenuClosing] = useState(false),
     [searchOpen, setSearchOpen] = useState(false),
     [search, setSearch] = useState(""),
     [alerts, setAlerts] = useState(false),
@@ -538,27 +537,6 @@ function WorkspaceView({ initialView = "feed", product = "elite" }: WorkspacePro
       if (f) return { label: k === "direction" && v === "income" ? "รับเงิน" : f.label + ": " + v, test: (e: Entity) => e.data[k] === v, preset: { [k]: v } };
     }
   })();
-  // แผนก opens when a mouse points at it and fades out shortly after the pointer leaves both the button and the menu.
-  const menuTimer = useRef<ReturnType<typeof setTimeout>>(undefined),
-    lastPointer = useRef("");
-  useEffect(() => () => clearTimeout(menuTimer.current), []);
-  const menuHoverOpen = (e: ReactPointerEvent) => {
-    if (e.pointerType !== "mouse" || window.matchMedia("(max-width: 640px)").matches) return;
-    clearTimeout(menuTimer.current);
-    setMenuClosing(false);
-    setMenu(true);
-  };
-  const menuHoverClose = (e: ReactPointerEvent) => {
-    if (e.pointerType !== "mouse" || window.matchMedia("(max-width: 640px)").matches) return;
-    clearTimeout(menuTimer.current);
-    menuTimer.current = setTimeout(() => {
-      setMenuClosing(true);
-      menuTimer.current = setTimeout(() => {
-        setMenu(false);
-        setMenuClosing(false);
-      }, 160);
-    }, 220);
-  };
   if (onboarding) return <Onboarding onComplete={load} />;
   if (auth && config)
     return (
@@ -657,13 +635,7 @@ function WorkspaceView({ initialView = "feed", product = "elite" }: WorkspacePro
                   : "")
               }
               aria-expanded={menu}
-              onPointerDown={(e) => (lastPointer.current = e.pointerType)}
-              onPointerEnter={menuHoverOpen}
-              onPointerLeave={menuHoverClose}
               onClick={() => {
-                // A mouse already opened it on hover; a click shouldn't snap it shut again.
-                if (lastPointer.current === "mouse" && menu) return;
-                setMenuClosing(false);
                 setMenu(!menu);
               }}
             >
@@ -827,9 +799,6 @@ function WorkspaceView({ initialView = "feed", product = "elite" }: WorkspacePro
               unlockAll={!!data.unlockAll}
               navigate={navigate}
               onClose={() => setMenu(false)}
-              closing={menuClosing}
-              onPointerEnter={menuHoverOpen}
-              onPointerLeave={menuHoverClose}
             />
           )}
         </header>

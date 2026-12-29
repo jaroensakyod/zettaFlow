@@ -38,14 +38,7 @@ const compact = () => typeof window !== "undefined" && window.matchMedia("(max-w
 export function HelloAd({ ctx }: { ctx: Context }) {
   const demo = !!ctx.demo;
   const { id, name, profile } = ctx.company;
-  const [phone, setPhone] = useState(false);
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 640px)");
-    const sync = () => setPhone(media.matches);
-    sync();
-    media.addEventListener("change", sync);
-    return () => media.removeEventListener("change", sync);
-  }, []);
+
   const [ads, setAds] = useState<FeedAd[]>([]),
     [open, setOpen] = useState(false),
     // Holds the ad's place (phones and tablets only, see .hd-hello-ads-wait) until the ad is ready.
@@ -64,12 +57,12 @@ export function HelloAd({ ctx }: { ctx: Context }) {
       if (Array.isArray(cached) && cached.length && compact()) setAds(cached);
     } catch {}
     Promise.all([
-      phone ? api("/ads").then(({ ads }: { ads: MyAd[] }) => {
+      api("/ads").then(({ ads }: { ads: MyAd[] }) => {
         const now = Date.now();
         return ads.filter(a => a.status === "active" && Date.parse(a.starts_at) <= now &&
           Date.parse(a.ends_at) > now && (!a.placements || a.placements.includes("dashboard")))
           .map(a => ({ ...a, company_id: id, company: name, has_logo: !!profile.logo, industry: String(profile.industry || "") }));
-      }).catch(() => []) : [],
+      }).catch(() => []),
       api("/ads/live?placement=dashboard").catch(() => [] as FeedAd[]),
       fetch("/api/public-content", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : { promos: [] }))
@@ -78,7 +71,7 @@ export function HelloAd({ ctx }: { ctx: Context }) {
     ]).then(([own, bought, promos]: [FeedAd[], FeedAd[], Promo[]]) => {
       if (!live) return;
       const all = [...bought, ...promos.map((x) => ({ id: x.id, title: x.title, body: x.body, cta_label: x.cta_label, cta_url: x.cta_url, tone: x.tone }))];
-      const next = phone && (own.length || bought.length) ? [...own, ...bought] : all.length ? all : houseAds;
+      const next = (own.length || bought.length) ? [...own, ...bought] : all.length ? all : houseAds;
       setI(0);
       setAds(next);
       try {
@@ -88,7 +81,7 @@ export function HelloAd({ ctx }: { ctx: Context }) {
     return () => {
       live = false;
     };
-  }, [demo, phone, id, name, profile.logo, profile.industry]);
+  }, [demo, id, name, profile.logo, profile.industry]);
   // Pop up after a moment, or once the 15-minute snooze is over.
   useEffect(() => {
     if (!ads.length || open) return;
@@ -109,10 +102,6 @@ export function HelloAd({ ctx }: { ctx: Context }) {
     return () => clearInterval(t);
   }, [open, ads.length]);
   const ad = ads[i % Math.max(ads.length, 1)];
-  // One view per company ad each time it is shown.
-  useEffect(() => {
-    if (open && ad?.company_id && !demo && !phone) api(`/ads/${ad.id}/track`, { method: "POST", body: { kind: "view" } }).catch(() => {});
-  }, [open, ad?.id, ad?.company_id, demo, phone]);
   if (!open || !ad) return wait && !open ? <div className="hd-hello-ads hd-hello-ads-wait" aria-hidden /> : null;
   const close = () => {
     try {
@@ -125,7 +114,7 @@ export function HelloAd({ ctx }: { ctx: Context }) {
   const click = (x: FeedAd) => () => {
     if (x.company_id && !demo) api(`/ads/${x.id}/track`, { method: "POST", body: { kind: "click" } }).catch(() => {});
   };
-  if (phone && ad.company_id && !demo) return (
+  if (ad.company_id && !demo) return (
     <div className="hd-hello-ads phone-paid-ad">
       <AdCard ad={ad} key={ad.id} track={ad.company_id !== id} />
       <button className="hd-hello-ad-x" onClick={close} aria-label="ปิดโฆษณา 15 นาที"><X size={16}/></button>

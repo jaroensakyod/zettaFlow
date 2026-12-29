@@ -928,7 +928,7 @@
 .lp-tiers li[class*="tone-"].current em svg { color: #fde68a; }
 
 /* Phone group management */
-@media (max-width: 640px) {
+@media screen {
   .lp-page:has(.lm-hero), .lp-page:has(.lm-hero) .lp-main { gap: 12px; grid-template-columns: minmax(0,1fr); }
   .lm-hero ~ .lp-top, .lm-hero ~ .lp-stats, .lm-hero ~ .lp-layout .lp-add { display: none; }
   .lm-hero, .lm-group, .lm-pair { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; font-size: 13px; }
@@ -1005,4 +1005,10 @@
   .lm-pair .lp-code-head { flex-wrap: wrap; gap: 5px; }
   .lm-pair .lp-code-head small, .lm-pair .lp-code-badge { font-size: 11px; }
   .lm-pair label, .lm-pair button { font-size: 14px; }
+}
+@media (min-width: 1001px) {
+  .lm-hero:has(.lm-trail) { grid-template-columns: 1fr 1.2fr minmax(210px,.7fr); align-items: center; gap: 8px 20px; padding: 22px; }
+  .lm-hero .lm-plan { grid-column: 1; justify-self: start; }
+  .lm-list { grid-template-columns: repeat(auto-fit,minmax(min(100%,340px),1fr)); align-items: start; }
+  .lm-hero ~ .lp-layout .lp-tabs button { flex-direction: row; font-size: 14px; min-height: 46px; }
 }

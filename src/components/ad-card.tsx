@@ -1,6 +1,6 @@
 "use client";
 // One sponsored card (ผู้สนับสนุน) — used in the feed, the ad studio's live preview and the public feed mockup.
-import { useRef, useEffect, useState, useSyncExternalStore } from "react";
+import { useRef, useEffect, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { api, Modal } from "./shared";
@@ -15,15 +15,7 @@ const initials = (name: string) =>
     .slice(0, 2)
     .toUpperCase() || "AD";
 
-const isPhone = () => window.matchMedia("(max-width: 640px)").matches;
-function subscribePhone(sync: () => void) {
-  const query = window.matchMedia("(max-width: 640px)");
-  query.addEventListener("change", sync);
-  return () => query.removeEventListener("change", sync);
-}
-
 export function AdCard({ ad, compact, onClick, preview, track }: { track?: boolean; ad: FeedAd; compact?: boolean; onClick?: () => void; preview?: boolean }) {
-  const phone = useSyncExternalStore(subscribePhone, isPhone, () => false);
   const [expanded, setExpanded] = useState(false);
   const card = useRef<HTMLElement>(null);
   const paidId = track && !preview && ad.company_id ? ad.id : null;
@@ -36,9 +28,9 @@ export function AdCard({ ad, compact, onClick, preview, track }: { track?: boole
     });
     observer.observe(card.current);
     return () => observer.disconnect();
-  }, [paidId, phone]);
+  }, [paidId]);
   const external = ad.cta_url.startsWith("http");
-  const profile = phone && !preview && ad.company_id ? "/workspace/profile?id=" + encodeURIComponent(ad.company_id) : null;
+  const profile = !preview && ad.company_id ? "/workspace/profile?id=" + encodeURIComponent(ad.company_id) : null;
   const recordClick = onClick ?? (paidId ? () => {
     api(`/ads/${paidId}/track`, { method: "POST", body: { kind: "click" } }).catch(() => {});
   } : undefined);
@@ -74,7 +66,7 @@ export function AdCard({ ad, compact, onClick, preview, track }: { track?: boole
     <strong>{ad.media ? title : ad.body || ad.company || title}</strong>
     <span>{ad.media && ad.body ? ad.body : profile ? "ดูโปรไฟล์บริษัท" : "อ่านรายละเอียด"}</span>
   </>;
-  if (phone) return (
+  return (
     <section ref={card} className={`card li-ad ad-banner ${ad.tone}${compact ? " compact" : ""}`} aria-label="ผู้สนับสนุน">
       <div className="ad-banner-head">
         {company || <b>EliteFlow</b>}
@@ -105,16 +97,5 @@ export function AdCard({ ad, compact, onClick, preview, track }: { track?: boole
       </Modal>, document.body)}
     </section>
   );
-  return (
-    <section ref={card} className={"card li-ad " + ad.tone + (compact ? " compact" : "")} aria-label="ผู้สนับสนุน">
-      <span className="li-ad-tag">
-        <Megaphone size={13} /> ผู้สนับสนุน{ad.company ? "" : " · EliteFlow"}
-      </span>
-      {company}
-      {ad.media && <AdVisual media={ad.media} title={ad.title || "สื่อโฆษณา"} />}
-      <strong>{ad.title || "หัวข้อโฆษณา"}</strong>
-      {ad.body && <p>{ad.body}</p>}
-      {cta}
-    </section>
-  );
+
 }

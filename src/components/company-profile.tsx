@@ -32,7 +32,7 @@ import {
 import type { Context, FeedPost } from "@/lib/types";
 import type { CompanyProduct, CompanyProfile, FollowRow } from "@/lib/feed";
 import { api, Empty, Loading, money } from "./shared";
-import { CompanyLogo, PostCard, lineLink, usePhoneFeed } from "./feed";
+import { CompanyLogo, PostCard, lineLink } from "./feed";
 import { CompanySettings, saveCompanyImage, saveCompanyVisibility } from "./settings";
 import { publicSet, visibilityValue } from "@/lib/company-visibility";
 
@@ -67,7 +67,6 @@ export function CompanyProfilePage({
   /** Extra cards under our own เกี่ยวกับ tab (e.g. demo sample data). */
   aboutExtra?: ReactNode;
 }) {
-  const phone = usePhoneFeed();
   const logo = useRef<HTMLSpanElement>(null);
   const params = useSearchParams(),
     id = params.get("id") || ctx.company.id,
@@ -249,7 +248,7 @@ export function CompanyProfilePage({
         </nav>
       </section>
 
-      {phone && !ctx.demo && (
+      {!ctx.demo && (
         <StoryRail key={p.id} ctx={ctx} notify={notify} profileId={p.id} logo={logo} showHighlights={tab === "all"} />
       )}
       {tab === "all" || tab === "followers" || tab === "following" ? (

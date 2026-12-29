@@ -4,9 +4,32 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  Bot, Building2, Check, CheckCircle2, ChevronLeft, ChevronRight, Coins, Crown, Eye, History, House, LayoutDashboard,
-  LayoutGrid, Lock, Palette, Play, ReceiptText, Search, Settings, ShoppingCart, Sparkles, Star, Stethoscope,
-  Store, UsersRound, UtensilsCrossed, type LucideIcon,
+  Bot,
+  Building2,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Coins,
+  Crown,
+  Eye,
+  History,
+  House,
+  LayoutDashboard,
+  LayoutGrid,
+  Lock,
+  Palette,
+  Play,
+  ReceiptText,
+  Search,
+  Settings,
+  ShoppingCart,
+  Sparkles,
+  Star,
+  Stethoscope,
+  Store,
+  UsersRound,
+  UtensilsCrossed,
+  type LucideIcon,
 } from "lucide-react";
 import type { Context } from "@/lib/types";
 import { portraitFor } from "@/lib/portraits";
@@ -806,23 +829,6 @@ function AddonCard({ item, a }: { item: Item; a: Actions }) {
 }
 
 /** Horizontal scroller with arrow buttons (design's carousels). */
-function Carousel({ children, label }: { children: ReactNode; label: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const scroll = (dir: number) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.8, behavior: "smooth" });
-  return (
-    <div className="as-carousel">
-      <button type="button" className="as-arrow left" aria-label="เลื่อนซ้าย" onClick={() => scroll(-1)}>
-        <ChevronLeft size={18} />
-      </button>
-      <div className="as-track" ref={ref} role="list" aria-label={label}>
-        {children}
-      </div>
-      <button type="button" className="as-arrow right" aria-label="เลื่อนขวา" onClick={() => scroll(1)}>
-        <ChevronRight size={18} />
-      </button>
-    </div>
-  );
-}
 function SectionHead({ icon, title, hint, more }: { icon: ReactNode; title: string; hint?: string; more?: () => void }) {
   return (
     <div className="as-section-head">
@@ -897,19 +903,6 @@ function DeptGrid({ data, a, navigate, open, depts }: {
   );
 }
 
-function ShopArt() {
-  return (
-    <svg className="as-shop-art" viewBox="0 0 96 80" aria-hidden>
-      <path d="M8 14 L20 14 L30 52 L74 52 L84 24 L24 24" fill="none" stroke="#6d3fe0" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx="36" cy="66" r="6" fill="#6d3fe0" />
-      <circle cx="68" cy="66" r="6" fill="#6d3fe0" />
-      <rect x="54" y="4" width="34" height="38" rx="6" fill="#a07bf0" />
-      <path d="M62 12 Q71 -2 80 12" fill="none" stroke="#fff" strokeWidth="3" />
-      <path d="M64 22 L71 32 L80 20" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 /* ---------------------------------------------------------------- page 11: App Shop */
 
 // ฟังก์ชันเสริม (Add-ons) and ระบบตามธุรกิจ were the same items: one tab, ระบบตามธุรกิจ (old ?tab=addons links land there).
@@ -928,7 +921,7 @@ const phoneCategories = [
   ["characters", "ผู้ช่วย AI", Bot], ["themes", "ธีม", Palette], ["systems", "ธุรกิจ", Building2],
 ] as const;
 
-function PhoneShop({ data, tab, go, navigate, actions, openDept, topup, error, query, setQuery }: {
+function Storefront({ data, tab, go, navigate, actions, openDept, topup, error, query, setQuery }: {
   data: ShopData | null; tab: ShopTab; go: (tab: ShopTab) => void; navigate: Nav; actions: Actions;
   openDept: (d: DepartmentMenu) => boolean; topup: () => void; error: string;
   query: string; setQuery: (value: string) => void;
@@ -938,6 +931,14 @@ function PhoneShop({ data, tab, go, navigate, actions, openDept, topup, error, q
   const needle = query.trim().toLowerCase();
   const match = (words: string[]) => !needle || words.join(" ").toLowerCase().includes(needle);
   const featured = tab === "rec" && !needle;
+  const [limit, setLimit] = useState(2);
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setLimit(wide.matches ? 4 : 2);
+    sync();
+    wide.addEventListener("change", sync);
+    return () => wide.removeEventListener("change", sync);
+  }, []);
   const visible = (kind: ShopTab) => tab === "rec" || tab === "all" || tab === kind;
   const items = (data?.items || []).filter(i => match([i.name, i.subtitle, i.description, ...i.features]));
   const characters = visible("characters") ? items.filter(i => i.kind === "character") : [];
@@ -991,12 +992,12 @@ function PhoneShop({ data, tab, go, navigate, actions, openDept, topup, error, q
         <DeptGrid data={data} a={actions} navigate={navigate} open={openDept} depts={featured ? departments.slice(0,4) : departments}/>
       </section>}
       {!!chars.length && <section>
-        <SectionHead icon={<Bot size={18}/>} title="ผู้ช่วย AI" hint="ซื้อครั้งเดียว" more={more("characters", chars.length, 2)}/>
-        <div className="as-grid chars">{(featured ? chars.slice(0,2) : chars).map(i => <CharacterCard key={i.id} item={i} a={actions}/>)}</div>
+        <SectionHead icon={<Bot size={18}/>} title="ผู้ช่วย AI" hint="ซื้อครั้งเดียว" more={more("characters", chars.length, limit)}/>
+        <div className="as-grid chars">{(featured ? chars.slice(0,limit) : chars).map(i => <CharacterCard key={i.id} item={i} a={actions}/>)}</div>
       </section>}
       {!!themes.length && <section>
-        <SectionHead icon={<Palette size={18}/>} title="ธีม" hint="ซื้อครั้งเดียว" more={more("themes", themes.length, 2)}/>
-        <div className="as-grid themes">{(featured ? themes.slice(0,2) : themes).map(i => <ThemeCard key={i.id} item={i} a={actions}/>)}</div>
+        <SectionHead icon={<Palette size={18}/>} title="ธีม" hint="ซื้อครั้งเดียว" more={more("themes", themes.length, limit)}/>
+        <div className="as-grid themes">{(featured ? themes.slice(0,limit) : themes).map(i => <ThemeCard key={i.id} item={i} a={actions}/>)}</div>
       </section>}
       {!!systems.length && <section>
         <SectionHead icon={<Building2 size={18}/>} title="ระบบธุรกิจรายเดือน" more={more("systems", systems.length, 2)}/>
@@ -1016,29 +1017,14 @@ function PhoneShop({ data, tab, go, navigate, actions, openDept, topup, error, q
 
 export function AppShop({ ctx, navigate, notify, unlockAll = false, defaultTab }: { ctx: Context; navigate: Nav; notify: Notify; unlockAll?: boolean; defaultTab?: ShopTab }) {
   const params = useSearchParams();
-  const [phone, setPhone] = useState(false);
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 640px)");
-    const sync = () => setPhone(media.matches);
-    sync();
-    media.addEventListener("change", sync);
-    return () => media.removeEventListener("change", sync);
-  }, []);
+
   const raw = params.get("tab") || defaultTab || "rec";
   const tab: ShopTab = raw === "addons" ? "systems" : raw === "history" || shopTabs.some(([k]) => k === raw) ? (raw as ShopTab) : "rec";
   const { data, error } = useShop();
   const a = useShopActions(ctx, data, notify);
   const [q, setQ] = useState(""),
     [topup, setTopup] = useState(false);
-  const modules = data?.modules || [];
   const deptOpen = useDeptOpen(data, unlockAll);
-  const activeDepts = departmentMenu.filter(deptOpen).length;
-  const needle = q.trim().toLowerCase();
-  const items = (data?.items || []).filter((i) => !needle || [i.name, i.subtitle, i.description, ...i.features].join(" ").toLowerCase().includes(needle));
-  const chars = items.filter((i) => i.kind === "character"),
-    themes = items.filter((i) => i.kind === "theme"),
-    systems = items.filter((i) => i.kind === "system"),
-    mods = modules.filter((m) => !needle || [m.name, m.description, m.department].join(" ").toLowerCase().includes(needle));
   const go = (t: ShopTab) => navigate(t === "rec" ? "store" : "store?tab=" + t);
   // "ซื้อธีมนี้ / ใช้ธีมนี้" on the try-a-theme bar lands here with ?buy=<item>.
   const buyParam = params.get("buy");
@@ -1060,121 +1046,13 @@ export function AppShop({ ctx, navigate, notify, unlockAll = false, defaultTab }
     }
     navigate("store?tab=" + (item?.kind === "theme" ? "themes" : tab));
   }, [buyParam, data, a, navigate, notify, tab]);
-  if (phone) return <div className="as-page sm-page">
-    <PhoneShop data={data} tab={tab} go={go} navigate={navigate} actions={a} openDept={deptOpen}
+  return <div className="as-page sm-page">
+    <Storefront data={data} tab={tab} go={go} navigate={navigate} actions={a} openDept={deptOpen}
       topup={() => setTopup(true)} error={error} query={q} setQuery={setQ}/>
     {a.dialogs}
     {topup && <TopupDialog ctx={ctx} onClose={() => setTopup(false)} />}
   </div>;
-  const show = (t: ShopTab) => tab === t || tab === "all" || (tab === "rec" && t !== "systems");
-  // แผนก: the department systems are sold right here (top of แนะนำ, their own tab, and ทั้งหมด).
-  const showDepts = tab === "departments" || tab === "rec" || tab === "all";
-  const navKey: NavKey = tab === "characters" ? "characters" : tab === "systems" ? "addons" : tab === "history" ? "history" : "store";
-  return (
-    <div className="as-page">
-      <ShopNav current={navKey} navigate={navigate} activeDepts={activeDepts} />
-      <div className="as-main">
-        <section className="as-hero">
-          <div className="as-hero-text">
-            <div className="as-hero-title">
-              <ShopArt />
-              <h1>
-                EliteFlow <span>App Shop</span>
-              </h1>
-            </div>
-            <p className="as-hero-sub">ศูนย์รวมระบบเสริม · AI Characters · ธีมสวย · ฟังก์ชันเฉพาะทาง</p>
-            <p className="muted">ปรับแต่ง EliteFlow ให้เป็นสไตล์ของคุณ เลือกซื้อเพิ่มเติมได้ตามต้องการ</p>
-            <div className="as-wallet">
-              <span>
-                <Coins size={16} /> เหรียญคงเหลือ <b>{money(data?.balance ?? 0)}</b>
-              </span>
-              <button className="as-buy-btn" onClick={() => setTopup(true)}>
-                + เติมเหรียญ
-              </button>
-            </div>
-          </div>
-          <ThemeMock id={data?.active.theme || "modern_purple"} />
-          <ul className="as-hero-checks">
-            {["ปรับแต่งหน้าตา / สไตล์", "เพิ่มฟังก์ชันตามธุรกิจ", "ใช้งานได้ทุกแผนก", "ซื้อครั้งเดียวหรือรายเดือน"].map((t) => (
-              <li key={t}>
-                <CheckCircle2 size={16} /> {t}
-              </li>
-            ))}
-          </ul>
-        </section>
 
-        <div className="as-tabs with-search" role="tablist">
-          {shopTabs.map(([k, label, Ico]) => (
-            <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => go(k)}>
-              <Ico size={15} /> {label}
-            </button>
-          ))}
-          <label className="as-search">
-            <Search size={15} />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหา: คาแรกเตอร์, ธีม, ระบบ…" aria-label="ค้นหาใน App Shop" />
-          </label>
-        </div>
-        {error && <p className="form-error">{error}</p>}
-        {!data && !error && <p className="note">กำลังโหลด…</p>}
-
-        {tab === "history" ? (
-          <PurchaseHistory data={data} />
-        ) : (
-          <>
-            {showDepts && (
-              <section>
-                <SectionHead
-                  icon={<LayoutGrid size={20} />}
-                  title="แผนก (Departments)"
-                  hint="แผนกที่ใช้งานอยู่ขึ้นก่อน · แผนกที่ล็อกกดซื้อระบบได้ที่นี่ (ซื้อครั้งเดียว ใช้ได้ตลอด)"
-                  more={tab === "departments" ? undefined : () => go("departments")}
-                />
-                <DeptGrid data={data} a={a} navigate={navigate} open={deptOpen}
-                  depts={departmentMenu.filter(d => !needle || [d.title, d.en, d.subtitle].join(" ").toLowerCase().includes(needle))
-                    .sort((x, y) => Number(deptOpen(y)) - Number(deptOpen(x)))} />
-              </section>
-            )}
-            {show("characters") && !!chars.length && (
-              <section>
-                <SectionHead icon={<Bot size={20} />} title="AI Characters (คาแรกเตอร์ AI)" hint='เลือก "หน้าตา / สไตล์" ของผู้ช่วย AI ได้ตามชอบ (ใช้งานได้ทุกแผนกและทุกประเภทธุรกิจ)' more={tab === "characters" ? undefined : () => go("characters")} />
-                {tab === "characters" ? (
-                  <div className="as-grid chars">{chars.map((i) => <CharacterCard key={i.id} item={i} a={a} />)}</div>
-                ) : (
-                  <Carousel label="AI Characters">{chars.filter((i) => i.price_coins > 0).map((i) => <CharacterCard key={i.id} item={i} a={a} />)}</Carousel>
-                )}
-              </section>
-            )}
-            {show("themes") && !!themes.length && (
-              <section>
-                <SectionHead icon={<Palette size={20} />} title="ธีมเสริม (Themes)" hint="เปลี่ยนหน้าตาและบรรยากาศของระบบให้เข้ากับแบรนด์หรือธุรกิจของคุณ" more={tab === "themes" ? undefined : () => go("themes")} />
-                {tab === "themes" ? (
-                  <div className="as-grid themes">{themes.map((i) => <ThemeCard key={i.id} item={i} a={a} />)}</div>
-                ) : (
-                  <Carousel label="ธีมเสริม">{themes.map((i) => <ThemeCard key={i.id} item={i} a={a} />)}</Carousel>
-                )}
-              </section>
-            )}
-            {tab === "rec" && !!systems.length && (
-              <section>
-                <SectionHead icon={<Building2 size={20} />} title="ระบบตามธุรกิจ" hint="ระบบสำเร็จรูปเฉพาะธุรกิจ ราคาต่อเดือน" more={() => go("systems")} />
-                <div className="as-addons">{systems.map((i) => <AddonCard key={i.id} item={i} a={a} />)}</div>
-              </section>
-            )}
-            {(tab === "systems" || tab === "all") && !!systems.length && (
-              <section>
-                <SectionHead icon={<Building2 size={20} />} title="ระบบตามธุรกิจ" hint="ราคาต่อเดือน · ต่ออายุได้ทุกเมื่อ" />
-                <div className="as-grid systems">{systems.map((i) => <SystemCard key={i.id} item={i} a={a} />)}</div>
-              </section>
-            )}
-            {data && !chars.length && !themes.length && !systems.length && !mods.length && <p className="note">ไม่พบรายการที่ค้นหา</p>}
-            {data && !data.canBuy && <p className="note">เจ้าของหรือผู้จัดการเป็นผู้ซื้อและเปลี่ยนธีม/คาแรกเตอร์ได้</p>}
-          </>
-        )}
-        {a.dialogs}
-        {topup && <TopupDialog ctx={ctx} onClose={() => setTopup(false)} />}
-      </div>
-    </div>
-  );
 }
 
 const kindLabel: Record<string, string> = { module: "ระบบแผนก", character: "AI Character", theme: "ธีม", system: "ระบบตามธุรกิจ", other: "อื่นๆ" };

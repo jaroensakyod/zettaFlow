@@ -8,8 +8,8 @@ import { AdCard } from "./ad-card";
 import { api } from "./shared";
 
 // Paid placements are selected independently. Own campaigns share the same slot without recording self-views or clicks.
-export function SidebarAds({ ctx, phone, open, fallback }: {
-  ctx: Context; phone: boolean; open: boolean; fallback?: FeedAd;
+export function SidebarAds({ ctx, open, fallback }: {
+  ctx: Context; open: boolean; fallback?: FeedAd;
 }) {
   const [paid, setPaid] = useState<FeedAd>();
   const [mine, setMine] = useState<MyAd[]>([]);
@@ -32,7 +32,7 @@ export function SidebarAds({ ctx, phone, open, fallback }: {
       api("/ads/live?placement=sidebar").then((list: FeedAd[]) => {
         if (live) setPaid(list[0]);
       }).catch(() => {});
-      if (phone) api("/ads").then(({ ads }: { ads: MyAd[] }) => {
+      api("/ads").then(({ ads }: { ads: MyAd[] }) => {
         if (!live) return;
         const now = Date.now();
         setIndex(0);
@@ -41,16 +41,15 @@ export function SidebarAds({ ctx, phone, open, fallback }: {
       }).catch(() => {});
     }
     return () => { live = false; setPaid(undefined); setMine([]); };
-  }, [ctx.demo, ctx.company.id, wide, open, phone]);
+  }, [ctx.demo, ctx.company.id, wide, open]);
   const other = paid || fallback;
   const count = mine.length + Number(!!other);
   useEffect(() => {
-    if (!open || !phone || count < 2 || interacted || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if ((!open && !wide) || count < 2 || interacted || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = setInterval(() => setIndex(i => (i + 1) % count), 9000);
     return () => clearInterval(timer);
-  }, [open, phone, count, interacted]);
-  if (!phone) return other && (open || wide) ? <AdCard ad={other} compact track={!!paid} /> : null;
-  if (!open || !count) return null;
+  }, [open, wide, count, interacted]);
+  if ((!open && !wide) || !count) return null;
   const current = index % count;
   const own = mine[current];
   const ad = own ? { ...own, company: ctx.company.name, company_id: ctx.company.id,

@@ -1,6 +1,6 @@
 .ads-form .ad-controls { display: contents; }
 
-@media (max-width: 640px) {
+@media screen {
   .main:has(> .ads) > .page-heading { margin-bottom: 12px; align-items: center; }
   .main:has(> .ads) > .page-heading :is(.eyebrow, p) { display: none; }
   .ads {
@@ -123,7 +123,7 @@
 
 .ad-visual { display: block; width: 100%; max-height: 380px; object-fit: contain; background: #171329; border-radius: 13px; }
 .li-ad.compact .ad-visual { max-height: 215px; }
-@media (max-width: 640px) {
+@media screen {
   .ad-picker { display: grid; gap: 6px; min-width: 0; }
   .ad-picker input[hidden] { display: none; }
   .ad-picker button { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; color: #6034cb; background: var(--studio-soft); border-radius: 12px; min-height: 42px; padding: 6px 10px; }
@@ -137,7 +137,7 @@
   .ad-file-actions button:last-child { color: #b52d52; background: #fff1f4; }
 }
 
-@media (max-width: 640px) {
+@media screen {
   .ad-sizing { display: grid; gap: 3px; font-size: 13px; color: var(--th-ink-2,#524b70); padding: 7px 2px 0; }
   .ad-sizing strong { font-size: 14px; }
   .ad-sizing small, .ad-file-size { font-size: 12px; color: var(--th-muted,#6d6780); line-height: 1.6; }
@@ -151,7 +151,7 @@
   .ad-purchase .ad-cancel { margin-top: 6px; background: transparent; color: inherit; }
 }
 
-@media (max-width: 640px) {
+@media screen {
   .ad-mine-jump, .ad-library button { color: #5830c0; background: var(--studio-soft); border-radius: 13px; padding: 8px 10px; font-size: 13px; font-weight: 600; min-height: 43px; display: flex; align-items: center; justify-content: center; gap: 6px; }
   .ad-mine-jump { width: 100%; padding-inline: 16px; font-size: 14px; }
   .ad-mine-jump svg:last-child { margin-left: auto; transform: rotate(90deg); }
@@ -189,7 +189,7 @@
   .ad-library .ad-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 
-@media (max-width: 640px) {
+@media screen {
   .hd .hd-top > .hd-hello:has(.phone-paid-ad) { display: block; height: auto; min-width: 0; background: transparent; }
   .hd-top .hd-hello-ads.phone-paid-ad { position: relative; width: 100%; color: var(--th-ink,#211932); }
   .phone-paid-ad .li-ad { grid-template-columns: minmax(0,1fr); overflow-wrap: anywhere; text-align: left; }
@@ -206,7 +206,7 @@
   .ad-slot-picker [role=alert] { color: #ae2753; }
 }
 
-@media (max-width: 640px) {
+@media screen {
   /* The slot, never the upload's intrinsic dimensions, determines the card size. */
   .li-ad.ad-banner {
     --banner-color: #6336d0;
@@ -282,4 +282,20 @@
   .phone-paid-ad .ad-banner-text { font-size: 13px; }
   .phone-paid-ad .li-ad.ad-banner { margin: 0; }
   .ad-picker > .ad-visual, .ad-library .ad-visual { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; max-height: none; }
+}
+
+@media (min-width: 641px) {
+  .hd .hd-top > .hd-hello:has(.phone-paid-ad) { padding: 0; align-self: start; }
+  .hd-top > .hd-hello:has(.phone-paid-ad) > :not(.phone-paid-ad) { display: none; }
+  .ads { max-width: 1160px; margin-inline: auto; }
+  .ads .ads-form { padding: 24px; }
+  .ads .ad-sample { max-width: 480px; width: 100%; justify-self: center; }
+}
+@media (min-width: 1024px) {
+  .ads { grid-template-columns: minmax(0,1.6fr) minmax(350px,1fr); align-items: start; gap: 18px 24px; }
+  .ads .ad-wallet { grid-column: 1/-1; }
+  .ads .ad-library { grid-area: 2/2/5/3; }
+  .ads .ad-mine-jump { display: none; }
+  .ads .ad-steps, .ads .ads-grid { grid-column: 1; }
+  .ads .ad-library .ads-mine { padding: 16px; }
 }

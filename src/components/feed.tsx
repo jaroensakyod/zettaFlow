@@ -16,12 +16,10 @@ import {
   Check,
   Sparkles,
   ChevronRight,
-  ThumbsUp,
   MessageSquare,
   Share2,
   Megaphone,
   Link2,
-  ArrowRight,
   Heart,
   Eye,
   Bookmark,
@@ -197,18 +195,6 @@ export const lineLink = (id: string) => {
   return "https://line.me/R/ti/p/" + (v.startsWith("@") ? "@" + encodeURIComponent(v.slice(1)) : "~" + encodeURIComponent(v));
 };
 
-export function usePhoneFeed() {
-  const [phone, setPhone] = useState(false);
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 640px)");
-    const sync = () => setPhone(media.matches);
-    sync();
-    media.addEventListener("change", sync);
-    return () => media.removeEventListener("change", sync);
-  }, []);
-  return phone;
-}
-
 function FeedBadge({ kind }: { kind: FeedKind }) {
   const Icon = kind === "job" ? BriefcaseBusiness : kind === "partner" ? Handshake : Newspaper;
   return <span className={"phone-badge " + kind}><Icon size={16} />{kindLabel[kind]}</span>;
@@ -223,7 +209,6 @@ export function Feed({
   notify: (s: string) => void;
   navigate: (v: string) => void;
 }) {
-  const phone = usePhoneFeed();
   const [tab, setTab] = useState<Tab>("all"),
     [posts, setPosts] = useState<FeedPost[] | null>(null),
     [more, setMore] = useState(false),
@@ -457,79 +442,46 @@ export function Feed({
       </aside>
 
       <section className="li-main" aria-label="อัปเดตล่าสุด">
-        {phone && (
-          <div className="phone-heading">
-            <h2>เครือข่ายธุรกิจ</h2>
-            <button aria-label="เมนูและการแจ้งเตือน" onClick={() => setDrawer("left")}>
-              <Bell size={19} />{unseen("all") > 0 && <b>{unseen("all")}</b>}
-            </button>
-            <button aria-label="โอกาสและบริษัทแนะนำ" onClick={() => setDrawer("right")}><Sparkles size={19} /></button>
-            <button aria-label="ที่บันทึกไว้" aria-pressed={tab === "saved"} onClick={() => setTab(tab === "saved" ? "all" : "saved")}>
-              <Bookmark size={19} />
-            </button>
-            <button aria-label="ดูโปรไฟล์บริษัท" onClick={() => navigate("profile")}>
-              <CompanyLogo id={ctx.company.id} name={ctx.company.name} logo={logo} size={36} />
-            </button>
-          </div>
-        )}
-        {writer && !phone && (
-          <section className="card li-start">
-            <div className="li-start-top">
-              <button className="li-profile-link" onClick={() => navigate("profile")} aria-label="ดูหน้าโปรไฟล์บริษัทเรา" title="หน้าโปรไฟล์บริษัทเรา">
-                <CompanyLogo id={ctx.company.id} name={ctx.company.name} logo={logo} size={48} />
-              </button>
-              <button className="li-start-input" onClick={() => setComposing("post")}>
-                เริ่มลงอัปเดตในนาม {ctx.company.name}
-              </button>
-            </div>
-            <div className="li-start-kinds">
-              {kinds.map(([key, label, Ico]) => (
-                <button key={key} className={"li-kind " + key} onClick={() => setComposing(key)}>
-                  <Ico size={19} />
-                  {label}
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
+        <div className="phone-heading">
+          <h2>เครือข่ายธุรกิจ</h2>
+          <button aria-label="เมนูและการแจ้งเตือน" onClick={() => setDrawer("left")}>
+            <Bell size={19} />{unseen("all") > 0 && <b>{unseen("all")}</b>}
+          </button>
+          <button aria-label="โอกาสและบริษัทแนะนำ" onClick={() => setDrawer("right")}><Sparkles size={19} /></button>
+          <button aria-label="ที่บันทึกไว้" aria-pressed={tab === "saved"} onClick={() => setTab(tab === "saved" ? "all" : "saved")}>
+            <Bookmark size={19} />
+          </button>
+          <button aria-label="ดูโปรไฟล์บริษัท" onClick={() => navigate("profile")}>
+            <CompanyLogo id={ctx.company.id} name={ctx.company.name} logo={logo} size={36} />
+          </button>
+        </div>
         <div className="li-toolbar">
           <label className="li-search">
             <Search size={15} />
             <span className="sr-only">ค้นหาในเครือข่าย</span>
-            <input placeholder={phone ? "ค้นหาบริษัท งาน หรือพาร์ทเนอร์" : "ค้นหาบริษัทหรืออัปเดต"} value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input placeholder="ค้นหาบริษัท งาน หรือพาร์ทเนอร์" value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
-          {!phone && <label className="li-select">
-            <span className="sr-only">หมวดอัปเดต</span>
-            <select value={tab} onChange={(e) => setTab(e.target.value as Tab)}>
-              {tabs.map(([key, label]) => (
-                <option key={key} value={key}>
-                  แสดง: {label}
-                </option>
-              ))}
-            </select>
-          </label>}
+
           <IndustryPicker value={industry} onChange={setIndustry} />
         </div>
-        {phone && (
-          <>
-            <nav className="phone-filters" aria-label="หมวดอัปเดต">
-              {tabs.map(([key, label]) => (
-                <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>
-              ))}
-            </nav>
-            <section className="story-zone">
-              {writer && (
-                <div className="phone-launch">
-                  <strong>วันนี้อยากแชร์อะไร?</strong>
-                  <button onClick={() => setComposing(tab === "partner" || tab === "job" ? tab : "post")}>
-                    <Plus size={19} />สร้างโพสต์
-                  </button>
-                </div>
-              )}
-              {!ctx.demo && <StoryRail key={ctx.company.id} ctx={ctx} notify={notify} />}
-            </section>
-          </>
-        )}
+        <>
+          <nav className="phone-filters" aria-label="หมวดอัปเดต">
+            {tabs.map(([key, label]) => (
+              <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>
+            ))}
+          </nav>
+          <section className="story-zone">
+            {writer && (
+              <div className="phone-launch">
+                <strong>วันนี้อยากแชร์อะไร?</strong>
+                <button onClick={() => setComposing(tab === "partner" || tab === "job" ? tab : "post")}>
+                  <Plus size={19} />สร้างโพสต์
+                </button>
+              </div>
+            )}
+            {!ctx.demo && <StoryRail key={ctx.company.id} ctx={ctx} notify={notify} />}
+          </section>
+        </>
         {industry && mainGroup && (
           <p className="ip-scope">
             แสดงโพสต์จาก <b>{industryLabel(industry)}</b>
@@ -547,8 +499,8 @@ export function Feed({
             <Fragment key={p.id}>
               <PostCard
                 post={p}
-                onCompose={phone && writer ? setComposing : undefined}
-                phone={phone}
+                onCompose={writer ? setComposing : undefined}
+                phone
                 ctx={ctx}
                 notify={notify}
                 navigate={navigate}
@@ -559,7 +511,7 @@ export function Feed({
                 onChange={(patch) => update(p.id, patch)}
                 onDelete={() => setPosts((list) => list?.filter((x) => x.id !== p.id) || null)}
               />
-              {ads.length > 0 && ((i + 1) % AD_EVERY === 0 || (phone && shown.length < AD_EVERY && i === shown.length - 1)) && (() => {
+              {ads.length > 0 && ((i + 1) % AD_EVERY === 0 || (shown.length < AD_EVERY && i === shown.length - 1)) && (() => {
                 const a = ads[Math.floor(i / AD_EVERY) % ads.length];
                 return <AdCard ad={a} track />;
               })()}
@@ -631,8 +583,8 @@ export function Feed({
             {discover.map((p) => (
               <PostCard
                 key={"d" + p.id}
-                phone={phone}
-                onCompose={phone && writer ? setComposing : undefined}
+                phone
+                onCompose={writer ? setComposing : undefined}
                 post={p}
                 ctx={ctx}
                 notify={notify}
@@ -660,7 +612,7 @@ export function Feed({
             <X size={18} />
           </button>
         </div>
-        <SidebarAds ctx={ctx} phone={phone} open={drawer === "right"} fallback={ads.find(a => !a.company_id)} />
+        <SidebarAds ctx={ctx} open={drawer === "right"} fallback={ads.find(a => !a.company_id)} />
         {posts && ctx.demo && !ads.length && (
           <div className="sample-wrap">
             <span className="sample-badge">ตัวอย่างโฆษณา</span>
@@ -670,7 +622,7 @@ export function Feed({
         <button className="card li-advertise" onClick={() => navigate("ads")}>
           <Megaphone size={16} />
           <span>
-            <b>{phone ? "เลือกพื้นที่ลงโฆษณา" : "ลงโฆษณาในเครือข่ายธุรกิจ"}</b>
+            <b>{"เลือกพื้นที่ลงโฆษณา"}</b>
             <small>ให้บริษัทอื่นเห็นสินค้าและบริการของคุณ เริ่ม 30 เหรียญ</small>
           </span>
           <ChevronRight size={16} />
@@ -840,9 +792,8 @@ export function Composer({
   onPosted: (kind: FeedKind) => void;
   initialKind?: FeedKind;
 }) {
-  const phone = usePhoneFeed();
   const [preview, setPreview] = useState(false);
-  const reviewing = phone && preview;
+  const reviewing = preview;
   const [kind, setKind] = useState<FeedKind>(initialKind),
     [body, setBody] = useState(""),
     [meta, setMeta] = useState({ title: "", location: "", budget: "", employment: "full" }),
@@ -855,12 +806,10 @@ export function Composer({
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
   return (
     <Modal title={reviewing ? "ตัวอย่างโพสต์" : "ลงอัปเดตบริษัท"} onClose={onClose} className="feed-sheet">
-      {phone && (
-        <div className="phone-author">
-          <CompanyLogo id={ctx.company.id} name={ctx.company.name} logo={String(ctx.company.profile.logo || "")} size={36} />
-          <div><strong>{ctx.company.name}</strong><small><Globe2 size={13} /> บริษัทในเครือข่ายมองเห็นโพสต์นี้</small></div>
-        </div>
-      )}
+      <div className="phone-author">
+        <CompanyLogo id={ctx.company.id} name={ctx.company.name} logo={String(ctx.company.profile.logo || "")} size={36} />
+        <div><strong>{ctx.company.name}</strong><small><Globe2 size={13} /> บริษัทในเครือข่ายมองเห็นโพสต์นี้</small></div>
+      </div>
       <form
         className="net-composer"
         onSubmit={async (e) => {
@@ -898,7 +847,7 @@ export function Composer({
           </section>
         )}
         <div className="feed-fields" hidden={reviewing}>
-          {phone && <strong>ประเภทโพสต์</strong>}
+          <strong>ประเภทโพสต์</strong>
           <div className="net-kinds" role="radiogroup" aria-label="ประเภทอัปเดต">
             {kinds.map(([key, label, Ico]) => (
               <button
@@ -910,37 +859,34 @@ export function Composer({
                 className={kind === key ? "active" : ""}
                 onClick={() => setKind(key)}
               >
-                {phone ? (
-                  <>
-                    <span><Ico size={24} /></span>
-                    {kind === key && <Check size={16} />}
-                  </>
-                ) : <Ico size={17} />}
+                <>
+                  <span><Ico size={24} /></span>
+                  {kind === key && <Check size={16} />}
+                </>
                 {label}
               </button>
             ))}
           </div>
           <label>
             {kind === "job" ? "ตำแหน่งงาน" : kind === "partner" ? "กำลังหาอะไร" : "หัวข้อ"}
-            {phone && (kind === "post" ? <small> (ไม่บังคับ)</small> : " *")}
+            {(kind === "post" ? <small> (ไม่บังคับ)</small> : " *")}
             <input
               required={kind !== "post"}
               maxLength={120}
               placeholder={
-                kind === "job" ? "เช่น บาริสต้า 2 ตำแหน่ง" : kind === "partner" ? (phone ? "เช่น หาโรงงานผลิตกล่องสกินแคร์" : "เช่น หา Supplier ไม้อัด 3 สาขา") : "เช่น เปิดโชว์รูมใหม่ที่บางนา"
+                kind === "job" ? "เช่น บาริสต้า 2 ตำแหน่ง" : kind === "partner" ? ("เช่น หาโรงงานผลิตกล่องสกินแคร์") : "เช่น เปิดโชว์รูมใหม่ที่บางนา"
               }
               value={meta.title}
               onChange={(e) => setMeta({ ...meta, title: e.target.value })}
             />
           </label>
           <label>
-            รายละเอียด{phone && <> *<small className="phone-count">{body.length.toLocaleString("en-US")} / 5,000</small></>}
+            รายละเอียด<> *<small className="phone-count">{body.length.toLocaleString("en-US")} / 5,000</small></>
             <textarea
               required
-              rows={phone ? 3 : 5}
+              rows={3}
               maxLength={5000}
               placeholder={kind === "job" ? "หน้าที่ คุณสมบัติ และวิธีสมัคร"
-                : !phone ? "เล่ารายละเอียดให้บริษัทอื่นเข้าใจ"
                 : kind === "post" ? "เล่าเรื่องราวหรือผลงานของบริษัท…" : "ระบุจำนวน สเปก และสิ่งที่ต้องการจากคู่ค้า…"}
               value={body}
               onChange={(e) => setBody(e.target.value)}
@@ -981,13 +927,11 @@ export function Composer({
             ))}
             {images.length < FEED_MAX_IMAGES && (
               <button type="button" className="net-add-image" disabled={preparing || busy} onClick={() => fileRef.current?.click()}>
-                {phone ? (
-                  <>
-                    <ImagePlus size={24} />
-                    <span>เพิ่มรูปภาพ<small>แตะเพื่อเลือกจากเครื่อง</small></span>
-                    <b>{images.length} / {FEED_MAX_IMAGES}</b>
-                  </>
-                ) : <><ImageIcon size={18} />เพิ่มรูป ({images.length}/{FEED_MAX_IMAGES})</>}
+                <>
+                  <ImagePlus size={24} />
+                  <span>เพิ่มรูปภาพ<small>แตะเพื่อเลือกจากเครื่อง</small></span>
+                  <b>{images.length} / {FEED_MAX_IMAGES}</b>
+                </>
               </button>
             )}
             <input
@@ -1023,17 +967,15 @@ export function Composer({
           {error}
         </p>
         <div className="modal-footer">
-          {phone ? (
-            <button type="button" className="phone-preview" disabled={busy || preparing} onClick={(e) => {
-              if (reviewing || e.currentTarget.form?.reportValidity()) {
-                setPreview(!reviewing);
-              }
-            }}>
-              {reviewing ? <><ChevronLeft size={18} />แก้ไข</> : <><Eye size={18} />ดูตัวอย่าง</>}
-            </button>
-          ) : <span className="muted">ลงในนาม {ctx.company.name} · บริษัทอื่นในเครือข่ายเห็นได้</span>}
+          <button type="button" className="phone-preview" disabled={busy || preparing} onClick={(e) => {
+            if (reviewing || e.currentTarget.form?.reportValidity()) {
+              setPreview(!reviewing);
+            }
+          }}>
+            {reviewing ? <><ChevronLeft size={18} />แก้ไข</> : <><Eye size={18} />ดูตัวอย่าง</>}
+          </button>
           <button className="primary" disabled={busy || preparing || !body.trim()}>
-            {phone && <Send size={18} />}{busy ? "กำลังลง…" : "ลงอัปเดต"}
+            <Send size={18} />{busy ? "กำลังลง…" : "ลงอัปเดต"}
           </button>
         </div>
       </form>

@@ -1,14 +1,75 @@
 "use client";
-// แผนก mega menu: colour-coded department cards with 6 shortcuts each, a search box, and a tools row.
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type PointerEventHandler } from "react";
+// แผนก menu and searchable shortcuts.
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
-  ChevronRight, X, AppWindow, ArrowLeftRight, Award, BadgePercent, BookOpen, Building2, Calculator, CalendarClock, CalendarDays,
-  CalendarOff, Car, ChartNoAxesCombined, ChevronDown, ClipboardCheck, Clock, CreditCard, Files, FileText, Gauge,
-  Gavel, Landmark, ListTodo, MapPin, Megaphone, MessageCircle, Monitor, Package, PackageMinus, PackagePlus, Receipt,
-  ReceiptText, Scale, Search, ShieldAlert, ShieldCheck, ShoppingCart, Target, Truck, UserPlus, UserRound, Users,
-  Wallet, Wrench, FileSpreadsheet, FilePen, FileClock, FileChartColumn, FileDigit, ScrollText, BadgeDollarSign,
-  ChartColumn, Settings, TrendingUp, Store, Lock, ClipboardList, FolderKanban, Images, PackageX, Smile, Telescope, Handshake,
-  Database, Headset, Palette, Briefcase, type LucideIcon,
+  ChevronRight,
+  X,
+  AppWindow,
+  ArrowLeftRight,
+  Award,
+  BadgePercent,
+  BookOpen,
+  Building2,
+  Calculator,
+  CalendarClock,
+  CalendarDays,
+  CalendarOff,
+  Car,
+  ChartNoAxesCombined,
+  ClipboardCheck,
+  Clock,
+  CreditCard,
+  Files,
+  FileText,
+  Gauge,
+  Gavel,
+  Landmark,
+  ListTodo,
+  MapPin,
+  Megaphone,
+  MessageCircle,
+  Monitor,
+  Package,
+  PackageMinus,
+  PackagePlus,
+  Receipt,
+  ReceiptText,
+  Scale,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  ShoppingCart,
+  Target,
+  Truck,
+  UserPlus,
+  UserRound,
+  Users,
+  Wallet,
+  Wrench,
+  FileSpreadsheet,
+  FilePen,
+  FileClock,
+  FileChartColumn,
+  FileDigit,
+  ScrollText,
+  BadgeDollarSign,
+  ChartColumn,
+  Settings,
+  TrendingUp,
+  Store,
+  Lock,
+  ClipboardList,
+  FolderKanban,
+  Images,
+  PackageX,
+  Smile,
+  Telescope,
+  Handshake,
+  Database,
+  Headset,
+  Palette,
+  Briefcase,
+  type LucideIcon,
 } from "lucide-react";
 import { departmentMenu, baseView, type DepartmentMenu } from "@/lib/departments";
 import { subscriptionActive, type Subscription } from "@/lib/billing";
@@ -50,9 +111,6 @@ export function DepartmentMegaMenu({
   unlockAll = false,
   navigate,
   onClose,
-  closing = false,
-  onPointerEnter,
-  onPointerLeave,
 }: {
   view: string;
   visible: (key: string) => boolean;
@@ -60,35 +118,10 @@ export function DepartmentMegaMenu({
   locked?: (key: string) => boolean;
   navigate: (view: string) => void;
   onClose: () => void;
-  closing?: boolean;
   /** Platform admins and the EliteFlow company account: no department is locked. */
   unlockAll?: boolean;
-  onPointerEnter?: PointerEventHandler;
-  onPointerLeave?: PointerEventHandler;
 }) {
   const [query, setQuery] = useState("");
-  const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 640px)").matches);
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 640px)");
-    const sync = () => setPhone(media.matches);
-    media.addEventListener("change", sync);
-    return () => media.removeEventListener("change", sync);
-  }, []);
-  // Each department is its own dropdown: one open at a time; a search opens every match.
-  const [openId, setOpenId] = useState("");
-  // A mouse opens a card just by pointing at it (touch still taps); a short delay lets the pointer cross gaps.
-  const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(leaveTimer.current), []);
-  const hoverOpen = (id: string) => (e: PointerEvent) => {
-    if (e.pointerType !== "mouse") return;
-    clearTimeout(leaveTimer.current);
-    setOpenId(id);
-  };
-  const hoverClose = (e: PointerEvent) => {
-    if (e.pointerType !== "mouse") return;
-    clearTimeout(leaveTimer.current);
-    leaveTimer.current = setTimeout(() => setOpenId(""), 140);
-  };
   const [paid, setPaid] = useState(false);
   useEffect(() => {
     api("/billing")
@@ -119,98 +152,8 @@ export function DepartmentMegaMenu({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [q, visible, paid, owned, unlockAll],
   );
-  if (phone) return <PhoneDepartments cards={cards} locked={locked} noAccess={noAccess} view={view}
+  return <DepartmentGrid cards={cards} locked={locked} noAccess={noAccess} view={view}
     query={query} setQuery={setQuery} navigate={navigate} close={onClose} />;
-  return (
-    <div
-      className={"dept-menu" + (q ? " searching" : "") + (closing ? " closing" : "")}
-      role="menu"
-      onPointerEnter={onPointerEnter}
-      onPointerLeave={onPointerLeave}
-    >
-      <div className="dept-menu-head">
-        <div>
-          <h2>แผนกของฉัน</h2>
-          <p>{unlockAll ? "บัญชีนี้เปิดใช้ทุกแผนก (ผู้ดูแลระบบ EliteFlow)" : paid ? "แพ็กเกจของคุณเปิดใช้ การตลาด · เซลล์ · จัดซื้อ · คลัง · HR แล้ว" : "บัญชีและการเงินใช้ได้ฟรี · อัปเกรดแพ็กเกจเพื่อปลดล็อก การตลาด · เซลล์ · จัดซื้อ · คลัง · HR"}</p>
-        </div>
-        <label className="dept-menu-search">
-          <Search size={16} />
-          <input autoFocus placeholder="ค้นหาเมนูหรือฟีเจอร์…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="ค้นหาเมนู" />
-        </label>
-      </div>
-      {!cards.length && <p className="dept-menu-empty">ไม่พบเมนู “{query}”</p>}
-      {/* One grid: 5 departments a row on wide screens, fewer on narrow ones without gaps. */}
-      {[cards].filter((r) => r.length).map((row, i) => (
-        <div key={i} className={"dept-menu-grid" + (q ? "" : " cols-5")}>
-          {row.map((d, n) => {
-          const lock = locked(d.id);
-          const isOpen = !lock && (!!q || openId === d.id);
-          return (
-          <section
-            key={d.id}
-            className={"dept-menu-card tone-" + d.tone + (isOpen ? " open" : "") + (lock ? " locked" : "")}
-            style={{ "--i": i * 5 + n } as CSSProperties}
-            onPointerEnter={lock ? undefined : hoverOpen(d.id)}
-            onPointerLeave={lock ? undefined : hoverClose}
-          >
-            {/* The title opens the department main page; the arrow toggles its list (pointing at the card does too). */}
-            <div className="dept-menu-title">
-              <button
-                className="dept-menu-go"
-                title={lock ? d.title + " · ล็อกอยู่" : "ไปหน้า" + d.title}
-                onClick={() => {
-                  if (lock) return navigate(unlockView(d.id));
-                  rememberDept(d.id);
-                  navigate(d.overview);
-                }}
-              >
-                <span className="dept-menu-icon">
-                  <MenuIcon name={d.icon} size={22} />
-                </span>
-                <span>
-                  <b>
-                    {d.title} <small>({d.en})</small>
-                  </b>
-                  <em>{lock ? lockText(d.id) : d.subtitle}</em>
-                </span>
-              </button>
-              {lock ? (
-                <button className="dept-menu-lock" aria-label={"ปลดล็อก" + d.title} onClick={() => navigate(unlockView(d.id))}>
-                  <Lock size={15} />
-                </button>
-              ) : (
-              <button
-                className="dept-menu-toggle"
-                aria-label={"เมนูย่อย" + d.title}
-                aria-expanded={isOpen}
-                onClick={() => setOpenId(openId === d.id ? "" : d.id)}
-              >
-                <ChevronDown size={16} className={"dept-menu-arrow" + (isOpen ? " flip" : "")} />
-              </button>
-              )}
-            </div>
-            {/* Always rendered so it can animate; inert while closed so hidden links can't take focus. */}
-            <div className="dept-menu-drop" inert={!isOpen}>
-            <ul>
-              {d.items.map((i, k) => (
-                <li key={i.label} style={{ "--k": k } as CSSProperties}>
-                  <button className={baseView(i.view) === view ? "active" : ""} onClick={() => { rememberDept(d.id); navigate(i.view); }}>
-                    <MenuIcon name={i.icon} size={15} />
-                    {i.label}
-                    {noAccess(baseView(i.view)) && <Lock size={12} className="lock-mark" aria-label="ล็อก" />}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            </div>
-          </section>
-          );
-        })}
-        </div>
-      ))}
-
-    </div>
-  );
 }
 
 const shortName: Record<string, string> = {
@@ -222,7 +165,7 @@ const colors: Record<string, string> = {
   cyan: "#0285be", rose: "#e44062", sky: "#346bea", emerald: "#099974", lime: "#75991f",
 };
 
-function PhoneDepartments({ cards, locked, noAccess, view, query, setQuery, navigate, close }: {
+function DepartmentGrid({ cards, locked, noAccess, view, query, setQuery, navigate, close }: {
   cards: DepartmentMenu[]; locked: (id: string) => boolean; noAccess: (view: string) => boolean;
   view: string; query: string; setQuery: (s: string) => void; navigate: (v: string) => void; close: () => void;
 }) {

@@ -2318,7 +2318,7 @@
 }
 
 .hd-phone-range { display: none; }
-@media (max-width: 640px) {
+@media screen {
   .hd-top > .hd-phone-range {
     display: block; grid-column: 1 / -1; order: 1; min-width: 0;
     padding: 3px 8px 8px; border: 1px solid var(--line); border-radius: 19px;
@@ -2334,4 +2334,10 @@
   .hd-phone-dates button:active { background: var(--th-tint, #f3effd); }
   .hd-phone-range .hd-period { margin: 0; padding: 3px; border-radius: 14px; }
   .hd-phone-range .hd-period button { flex: 1 1 0; padding: 0 2px; height: 36px; font-size: clamp(12px,3.4vw,14px); border-radius: 11px; }
+}
+@media (min-width: 641px) {
+  .hd-top > .hd-phone-range { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 14px; padding: 6px 12px; order: -1; }
+}
+@media (min-width: 1025px) {
+  .hd-top:has(.hd-phone-range) .hd-clockcard { order: -1; }
 }

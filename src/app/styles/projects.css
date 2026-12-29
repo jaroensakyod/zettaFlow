@@ -2067,7 +2067,7 @@
 .pj-modal .pj-team-pick button.on { border-color: var(--a); background: var(--s); color: var(--b); }
 
 /* Compact project overview on phones */
-@media (max-width: 640px) {
+@media screen {
   .pj-phone, .pjp-head, .pj-phone .pj-grid, .pj-phone .pj-toolbar, .pjp-item {
     display: grid; grid-template-columns: minmax(0,1fr); gap: 11px;
   }
@@ -2149,4 +2149,13 @@
   .pjp-item details[open] summary > svg { transform: rotate(90deg); }
   .pjp-more { display: grid; font-size: 13px; padding-top: 12px; gap: 8px; overflow-wrap: anywhere; }
   .pjp-list { gap: 6px; padding: 10px 13px; }
+}
+@media (min-width: 641px) {
+  .pj-phone .pj-grid:has(.pjp-grid) { grid-template-columns: repeat(auto-fill,minmax(min(100%,320px),1fr)); align-items: start; gap: 16px; }
+  .pj-phone .pj-views button, .pjp-stats button { flex-direction: row; gap: 8px; font-size: 14px; }
+  .pj-phone .pj-views button { min-height: 42px; }
+  .pj-phone .pj-search { flex: 1; }
+}
+@media (min-width: 1210px) {
+  .pj-phone .pj-toolbar { grid-template-columns: minmax(480px,1.3fr) minmax(300px,1fr); }
 }

@@ -341,7 +341,10 @@ export function HomeDashboard({
           }
         />
         {vHome && (
-          <PhoneKpiPeriod period={period} day={picked} today={today} openCalendar={() => setSide(true)}
+          <PhoneKpiPeriod period={period} day={picked} today={today} openCalendar={() => {
+            if (window.matchMedia("(max-width: 1024px)").matches) setSide(true);
+            else document.querySelector(".hd-cal")?.scrollIntoView({ block: "center" });
+          }}
             select={(next, date) => { setPeriod(next); setPicked(date); }} />
         )}
         {vHome ? (
