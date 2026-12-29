@@ -200,8 +200,17 @@ export default async function LandingHome() {
           </div>
           <div className="tour-intro">
             <span className="tour-label"><Sparkles size={16}/> EliteFlow AI</span>
-            <h1>สั่งงานผ่าน LINE<span>ขยายโอกาสด้วย<br/><em>เครือข่ายธุรกิจ</em></span></h1>
-            <p>ให้ AI ช่วยสรุปงานและติดตามยอดขายจาก LINE พร้อมแชร์ผลงาน หาพาร์ตเนอร์ และคุยงานกับบริษัทอื่นได้ในที่เดียว</p>
+            <h1>
+              สั่งงานผ่าน <span className="tour-line"><img width="56" height="56" src="/brand/line.svg" alt="" />LINE</span>
+              <em>ให้ AI ช่วยสรุป<svg aria-hidden="true" viewBox="0 0 240 16" preserveAspectRatio="none">
+                <path d="M2 13Q105 -6 238 9Q104 3 2 15Z" fill="#fc89db"/>
+              </svg></em>
+            </h1>
+            <p>แท็ก <b>@EliteFlow</b> แล้วส่งข้อความหรือรูปใบเสร็จ<br className="tour-break" /> ระบบจะสรุปรายการให้คุณตรวจและอนุมัติ</p>
+            <div className="tour-network">
+              <Users aria-hidden="true" />
+              <div><strong>เครือข่ายธุรกิจ</strong>แชร์ผลงาน หาพาร์ตเนอร์ และคุยงานในที่เดียว</div>
+            </div>
             <div className="tour-links">
               <Link href={SIGNUP} className="lp-btn primary">เริ่มใช้งานฟรี <ArrowRight size={18}/></Link>
               <a href="/demo" className="lp-btn ghost"><Play size={15} fill="currentColor"/> ลองใช้ระบบ</a>

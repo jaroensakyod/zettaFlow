@@ -49,39 +49,91 @@
 }
 .tour-label {
   display: inline-flex;
-  padding: 7px 14px;
-  color: #ddccff;
-  background: #af8bff15;
-  border: 1px solid #bf98ff52;
-  border-radius: 30px;
+  color: #d5bbff;
   font: 700 13px var(--lp-display),sans-serif;
-  letter-spacing: .06em;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.tour-label::after {
+  content: "";
+  width: 78px;
+  height: 1px;
+  background: linear-gradient(90deg,#c285ff,transparent);
 }
 .tour h1 {
-  font-size: clamp(42px,4.45vw,66px);
-  line-height: 1.19;
-  font-weight: 800;
-  margin: 26px 0 16px;
+  font-size: clamp(40px,3.94vw,58px);
+  line-height: 1.28;
+  font-weight: 700;
+  margin: 20px 0 28px;
   color: white;
 }
-.tour h1 span { display: block; }
+.tour-line {
+  display: inline-flex;
+  align-items: center;
+  gap: .13em;
+  color: #60f9a2;
+  font-weight: 800;
+  letter-spacing: -.045em;
+}
+.tour-line img {
+  width: .96em;
+  height: .96em;
+  background: #06c755;
+  padding: .124em;
+  border-radius: 24%;
+  box-shadow: 0 5px 28px #06c75542;
+}
 .tour h1 em {
-  font-style: normal;
+  position: relative;
   display: block;
-  background: linear-gradient(105deg,#a797ff 4%, #ce7aff 46%, #ff8aca 86%);
+  width: fit-content;
+  font-size: 1.16em;
+  font-style: normal;
+  background: linear-gradient(105deg,#b1a3ff 3%,#d486ff 54%,#ff93d4 95%);
   background-clip: text;
   color: transparent;
-  padding: .16em 0;
-  margin: -.16em 0;
+  padding: .14em 0;
+  margin: -.14em 0;
+}
+.tour h1 em svg {
+  position: absolute;
+  width: 53%;
+  height: .18em;
+  right: 0;
+  bottom: -.015em;
+  filter: drop-shadow(0 2px 7px #ec75ff66);
 }
 .tour-intro p {
-  color: #cdcbe8;
-  font-size: clamp(16px,1.28vw,19px);
-  line-height: 1.75;
-  max-width: 455px;
+  color: #d4d2ec;
+  font-size: clamp(16px,1.18vw,18px);
+  line-height: 1.7;
+  text-wrap: pretty;
   margin: 0;
 }
 .tour-intro b { color: #fff; }
+.tour-network {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 22px;
+  font-size: clamp(14px,1.1vw,16px);
+  color: #d4d2ec;
+}
+.tour-network svg {
+  width: 46px;
+  height: 46px;
+  padding: 10px;
+  border-radius: 15px;
+  background: linear-gradient(135deg,#9054ff52,#eb63f021);
+  color: #e1b7ff;
+  border: 1px solid #cb8dff55;
+  flex: none;
+}
+.tour-network strong {
+  display: block;
+  font-size: 1.25em;
+  color: white;
+}
 .tour-links { margin: 28px 0 16px; gap: 12px; }
 .tour-links .lp-btn { height: 52px; font-size: 16px; }
 .tour-intro small { color: #b7b1d5; }
@@ -175,6 +227,7 @@
   color: transparent;
 }
 @media (min-width: 1025px) and (max-width: 1160px) {
+  .tour-break { display: none; }
   .tour-tabs button { font-size: 14px; gap: 5px; padding-inline: 8px; }
 }
 @media (max-width: 1024px) {
@@ -184,8 +237,8 @@
   .tour-links { justify-content: center; }
   .tour-intro p { margin: auto; max-width: 530px; }
   .tour h1 { font-size: 5.9vw; }
-  .tour h1 em { display: inline; margin-left: .2em; }
-  .tour h1 br { display: none; }
+  .tour h1 em { margin-inline: auto; }
+  .tour-network { justify-content: center; text-align: left; }
   .tour-player { width: min(100%,800px); }
 }
 @media (max-width: 680px) {
@@ -197,8 +250,10 @@
 @media (max-width: 640px) {
   .tour { padding-block: 20px 44px; gap: 18px; }
   .tour-sky svg { height: 70%; }
-  .tour h1 { font-size: 8.5vw; margin: 0 0 12px; line-height: 1.22; }
-  .tour h1 em { display: block; margin-left: 0; }
+  .tour h1 { font-size: 8.5vw; margin: 0 0 19px; line-height: 1.22; }
+  .tour-network { gap: 9px; margin-top: 13px; font-size: clamp(12px,3.45vw,14px); }
+  .tour-network svg { width: 37px; height: 37px; padding: 7px; border-radius: 12px; }
+  .tour-break { display: none; }
   .tour-intro p { font-size: 14px; line-height: 1.6; max-width: 390px; }
   .tour-label, .tour-intro small { display: none; }
   .tour-links { margin: 18px 0 8px; gap: 8px; }
