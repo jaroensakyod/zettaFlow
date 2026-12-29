@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bot, ChartNoAxesCombined, FolderKanban, Maximize2, MessageCircle, Pause, Play, X } from "lucide-react";
+import { Bot, ChartNoAxesCombined, FolderKanban, Maximize2, MessageCircle, Pause, Play, UsersRound, X } from "lucide-react";
 
 const clips = [
+  { file: "network", label: "เครือข่ายธุรกิจ", title: "หาพาร์ตเนอร์ เสนอตัว และนัดคุยงาน", icon: UsersRound },
   { file: "overview", label: "ภาพรวม", title: "ดูยอดขายและกำไรตามช่วงเวลา", icon: ChartNoAxesCombined },
   { file: "projects", label: "โปรเจกต์", title: "กรองงานและดูไทม์ไลน์โครงการ", icon: FolderKanban },
   { file: "line", label: "LINE", title: "เชื่อมกลุ่ม LINE กับแผนก", icon: MessageCircle },
@@ -75,7 +76,7 @@ export function HeroVideo() {
     </div>
     <div className="tour-glass">
       <div className="tour-bar">
-        <span><i/>หน้าจอจริง · ข้อมูลสาธิต</span>
+        <span><i/>{clip.file === "network" ? "จำลองการใช้งาน" : "หน้าจอจริง · ข้อมูลสาธิต"}</span>
         <button type="button" onClick={() => failed ? select(index) : setPaused(!paused)} aria-label={paused ? "เล่นคลิป" : "หยุดคลิปชั่วคราว"}>
           {paused ? <Play size={17}/> : <Pause size={17}/>}
         </button>
@@ -97,7 +98,7 @@ export function HeroVideo() {
       <div className="tour-progress" aria-hidden="true"><i/></div>
     </div>
     <div className="tour-caption">
-      <b>0{index+1} / 04</b> {clip.title}
+      <b>0{index+1} / 0{clips.length}</b> {clip.title}
       {failed && <button onClick={() => select(index)}>ลองอีกครั้ง</button>}
     </div>
     <dialog ref={dialog} className="tour-modal" aria-label={clip.title} onClose={() => {
