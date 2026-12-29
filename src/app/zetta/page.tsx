@@ -5,7 +5,7 @@ import {
   Bell,
   Bot,
   ChartNoAxesCombined,
-  CircleCheck,
+  Play,
   FileScan,
   Home,
   LayoutGrid,
@@ -183,38 +183,41 @@ export default async function LandingHome() {
 
       <main>
         <PromoStrip />
-        <HeroVideo mobileMedia={<LineLive />}>
-          <div className="lp-hero-copy">
-            <span className="lp-chip"><Sparkles size={14} /> ระบบบริหารธุรกิจ ที่สั่งงานผ่าน LINE ได้ทั้งหมด</span>
-            <h1>
-              สั่งงานใน LINE <span>ระบบบันทึกให้เอง</span>
-            </h1>
-            <p className="lp-lead">
-              EliteFlow คือผู้ช่วย AI ในกลุ่ม LINE ของทีมคุณ — แค่แท็ก <b>@EliteFlow</b> แล้วพิมพ์ หรือถ่ายรูปใบเสร็จ
-              AI จะสรุปให้ตรวจ ขออนุมัติ แล้วบันทึกเข้า<b> บัญชี · HR · สต็อก · ยอดขาย · งาน</b> อัตโนมัติ
-              พร้อม Dashboard ผู้บริหารแบบเรียลไทม์
-            </p>
-            <div className="lp-hero-actions">
-              <Link href={SIGNUP} className="lp-btn primary">
-                ใช้งานฟรีได้เลย <ArrowRight size={18} />
-              </Link>
-              <a href="#live" className="lp-btn ghost">ดูการสั่งงานใน LINE ▶</a>
-            </div>
-            <ul className="lp-proof">
-              <li><CircleCheck size={16} /> ฟรีตลอด · LINE 1 กลุ่ม + บัญชีและการเงิน</li>
-              <li><CircleCheck size={16} /> เชื่อม LINE ใน 5 นาที</li>
-              <li><CircleCheck size={16} /> ข้อมูลแยกต่อบริษัท 100%</li>
-            </ul>
+        <section className="tour" aria-label="รู้จัก EliteFlow">
+          <div className="tour-sky" aria-hidden="true">
+            <svg viewBox="0 0 1600 800" preserveAspectRatio="none" focusable="false">
+              <defs>
+                <linearGradient id="silk">
+                  <stop stopColor="#463cff"/><stop offset=".24" stopColor="#b489ff"/>
+                  <stop offset=".53" stopColor="#7060ff"/><stop offset=".78" stopColor="#ff91d9"/>
+                  <stop offset="1" stopColor="#66cdff"/>
+                </linearGradient>
+              </defs>
+              {Array.from({length: 46}, (_, i) => <path key={i} fill="none" stroke="url(#silk)"
+                opacity={0.12 + i * .006} strokeWidth={i === 45 ? 2 : .8}
+                d={`M-100 ${525+i*5} C 380 ${1110-i*10}, 470 ${126-i*3}, 940 ${400+i*6} S 1450 ${660-i*12}, 1730 ${12+i*6}`}/>)}
+            </svg>
           </div>
-        </HeroVideo>
+          <div className="tour-intro">
+            <span className="tour-label"><Sparkles size={16}/> EliteFlow AI</span>
+            <h1>สั่งงานผ่าน LINE<span>เห็นทั้งธุรกิจ<br/>ในจอเดียว</span></h1>
+            <p>แท็ก <b>@EliteFlow</b> ในกลุ่มทีม ส่งงานหรือรูปใบเสร็จให้ AI สรุปเพื่อตรวจและอนุมัติ แล้วติดตามยอดขาย ค่าใช้จ่าย และงานของทีมได้ในที่เดียว</p>
+            <div className="tour-links">
+              <Link href={SIGNUP} className="lp-btn primary">เริ่มใช้งานฟรี <ArrowRight size={18}/></Link>
+              <a href="/demo" className="lp-btn ghost"><Play size={15} fill="currentColor"/> ลองใช้ระบบ</a>
+            </div>
+            <small>เริ่มฟรีด้วยบัญชีและการเงิน เชื่อม LINE ได้ 1 กลุ่ม</small>
+          </div>
+          <HeroVideo />
+        </section>
 
         <section id="live" className="lp-live">
           <header className="lp-head">
-            <span className="lp-kicker">เข้าใจ EliteFlow ใน 5 นาที</span>
+            <span className="lp-kicker">LINE × ELITEFLOW</span>
             <h2>
-              พิมพ์ในกลุ่ม LINE แบบนี้ <span>แล้วระบบทำให้ทั้งหมด</span>
+              จากข้อความใน LINE <span>สู่งานของแต่ละแผนก</span>
             </h2>
-            <p>ดูตัวอย่างจริง: เบิกเงิน ขอลา แจ้งยอดขาย เบิกของ สั่งงาน เพิ่มพนักงาน และถาม AI — กดเลือกเคสด้านล่างได้เลย</p>
+            <p>ลองเลือกตัวอย่างการเบิกเงิน ขอลา หรือแจ้งยอดขาย แล้วดูว่าแต่ละรายการไปอยู่ตรงไหนในระบบ</p>
           </header>
           <div className="lp-what">
             <article>
@@ -233,10 +236,7 @@ export default async function LandingHome() {
               <p>ทุกเรื่องในแชทกลายเป็นข้อมูลในระบบที่ถูกต้อง มีเลขเอกสาร ผู้อนุมัติ หลักฐาน และ Dashboard ให้ผู้บริหารเห็นธุรกิจทั้งหมดเรียลไทม์</p>
             </article>
           </div>
-          {/* Phones and tablets already see it in the hero. */}
-          <div className="ll-desktop-only">
-            <LineLive />
-          </div>
+          <LineLive />
           <div className="lp-hero-actions center" style={{ marginTop: 36 }}>
             <Link href={SIGNUP} className="lp-btn primary">
               เริ่มใช้ฟรี เชื่อม LINE ใน 5 นาที <ArrowRight size={18} />
