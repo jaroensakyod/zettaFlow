@@ -785,7 +785,7 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
               <ArrowUpRight />
               รายได้เฉลี่ยก่อน VAT
             </span>
-            <strong data-long={money(r.revenue).length > 10}>
+            <strong data-long={money(r.revenue).length > 12}>
               {money(r.revenue)}
             </strong>
             รายเดือน {r.monthCount} · รายปี {r.yearCount} บริษัท
@@ -795,7 +795,7 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
               <Percent className="efp-phone" />
               ภาษีขายเฉลี่ย {s.vat}%
             </span>
-            <strong data-long={money(r.vat).length > 10}>{money(r.vat)}</strong>
+            <strong data-long={money(r.vat).length > 12}>{money(r.vat)}</strong>
             รวม VAT {money(r.revenue + r.vat)}
           </div>
           <div>
@@ -803,7 +803,7 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
               <Wallet />
               ต้นทุนรวมต่อเดือน
             </span>
-            <strong data-long={money(r.cost).length > 10}>
+            <strong data-long={money(r.cost).length > 12}>
               {money(r.cost)}
             </strong>
             รวมค่ารับชำระ {s.fee}%
@@ -813,7 +813,7 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
               <ChartNoAxesCombined />
               {r.profit < 0 ? "ขาดทุน" : "กำไร"}เดือนปกติ
             </span>
-            <strong data-long={money(r.profit).length > 10}>
+            <strong data-long={money(r.profit).length > 12}>
               {money(r.profit)}
             </strong>
             อัตรากำไร {margin(r.margin)}

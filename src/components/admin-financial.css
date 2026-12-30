@@ -1417,7 +1417,7 @@
     border-radius: 6px;
   }
   .efp .efp-kpi strong {
-    font-size: clamp(11px, 3.22cqw, 18px);
+    font-size: clamp(11px, 3.18cqw, 18px);
     text-align: center;
     letter-spacing: -0.35px;
     margin-top: 3px;
@@ -1712,5 +1712,10 @@
   }
   .efp-content:has(.efp-info[open]) {
     background-size: 100% 100%, 100% 165px, auto;
+  }
+}
+@container financial (min-width:340px) and (max-width:699px) {
+  .efp .efp-kpi:not(:has([data-long="true"])) strong {
+    font-size: clamp(10px, 3cqw, 18px);
   }
 }
