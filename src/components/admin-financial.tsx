@@ -1,6 +1,8 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import {
+  Receipt,
+  ChevronDown,
   CalendarDays,
   CalendarRange,
   Download,
@@ -552,9 +554,18 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
             <h2>
               <Calculator /> Financial
             </h2>
-            <small>
+            <small className="efp-wide">
               แบบจำลองสำหรับผู้บริหาร · {status} · การแก้ไขไม่กระทบราคาขายจริง
             </small>
+            <details
+              className="efp-phone efp-info"
+              open={status.startsWith("โหลดราคา") || undefined}
+            >
+              <summary>
+                จำลองรายได้ <ChevronDown size={15} />
+              </summary>
+              <small>{status} · การแก้ไขไม่กระทบราคาขายจริง</small>
+            </details>
           </div>
         </div>
         <canvas hidden ref={canvas} />
@@ -568,7 +579,10 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
             {r.yearCount} บริษัท
           </div>
           <div>
-            <span>ภาษีขายเฉลี่ย {s.vat}%</span>
+            <span>
+              <Receipt className="efp-phone" />
+              ภาษีขายเฉลี่ย {s.vat}%
+            </span>
             <strong>{money(r.vat)}</strong>รวม VAT {money(r.revenue + r.vat)}
           </div>
           <div>
@@ -622,6 +636,15 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
                   <div className="efp-brand">
                     <i style={{ background: colors[i] }} />
                     {p.name}
+                    <small className="efp-phone">
+                      {p.count.toLocaleString("en-US")} บริษัท
+                    </small>
+                  </div>
+                  <div className="efp-phone efp-keys" aria-hidden="true">
+                    <span>รอบบิล</span>
+                    <span>จำนวนบริษัท</span>
+                    <span>ราคา / บริษัท</span>
+                    <span>ยอดขาย</span>
                   </div>
                   {(["m", "y"] as const).map((k) => {
                     const monthly = k === "m",
@@ -634,7 +657,14 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
                         role="group"
                         aria-label={p.name + " " + period}
                       >
-                        <b className="efp-mobile-period">{period}</b>
+                        <b className="efp-mobile-period">
+                          {monthly ? (
+                            <CalendarDays size={15} />
+                          ) : (
+                            <CalendarRange size={15} />
+                          )}
+                          {period}
+                        </b>
                         <Field
                           context={p.name + " " + period}
                           title="จำนวนบริษัท"
@@ -1078,6 +1108,35 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
             รับรายปีล่วงหน้าและส่งมอบงานติดตั้งเดือนแรก · สมมตินำส่ง VAT ในเดือนเดียวกัน
             ยอดสะสมเริ่มจากหักเงินลงทุน {money(r.initial)}
           </small>
+          <div className="efp-phone efp-ledger">
+            <div>
+              <span>เดือน</span>
+              <span>เงินสดสุทธิ</span>
+              <span>ยอดสะสม</span>
+            </div>
+            {r.cash.map((m, i) => (
+              <details key={i}>
+                <summary>
+                  <span>
+                    <ChevronDown size={15} />
+                    {i + 1}
+                  </span>
+                  <b>{fmt(m.flow)}</b>
+                  <b className={m.balance < 0 ? "efp-red" : "efp-green"}>
+                    {fmt(m.balance)}
+                  </b>
+                </summary>
+                {pairs([
+                  ["รับรวม VAT", m.receipts + m.output],
+                  ["ภาษีขาย", m.output],
+                  ["ภาษีซื้อ", s.inputVAT],
+                  ["นำส่ง", m.payable],
+                  ["เครดิตยกไป", m.credit],
+                  ["จ่ายก่อน VAT", m.expense],
+                ])}
+              </details>
+            ))}
+          </div>
           <div className="efp-scroll">
             <table>
               <thead>
@@ -1149,7 +1208,11 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
             ))}
           </select>
           <span>
-            กำไรต่อเดือน <strong>{money(r.profit)}</strong>
+            <span className="efp-wide">กำไรต่อเดือน</span>
+            <span className="efp-phone">
+              {r.profit < 0 ? "ขาดทุน" : "กำไร"} / เดือน
+            </span>{" "}
+            <strong>{money(r.profit)}</strong>
           </span>
           <button className="efp-save" onClick={save}>
             <Download size={18} /> บันทึกภาพรวม
