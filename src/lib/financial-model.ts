@@ -66,13 +66,15 @@ export function forecast(s: Model) {
   const net = (v: number) => (s.inclusive ? v / (1 + rate) : v);
   const rows = s.plans.map((p) => {
     const count = p.m + p.y,
-      revenue = net(p.m * p.price + (p.y * p.annual) / 12);
+      monthSales = net(p.m * p.price),
+      yearSales = net(p.y * p.annual),
+      revenue = monthSales + yearSales / 12;
     const direct = count * sum(p.costs);
     return {
       ...p,
       count,
-      monthQuote: count * p.price,
-      yearQuote: count * p.annual,
+      monthSales,
+      yearSales,
       revenue,
       direct,
       left: revenue * (1 - fee) - direct,
@@ -103,8 +105,9 @@ export function forecast(s: Model) {
         ? Math.ceil((burden + target) / contribution - 1e-10)
         : null;
   const volume = (n: number) => n * contribution - burden;
-  const monthly = net(sum(rows.map((r) => r.m * r.price))) + extra,
-    annual = net(sum(rows.map((r) => r.y * r.annual)));
+  const monthSales = sum(rows.map((r) => r.monthSales)),
+    monthly = monthSales + extra,
+    annual = sum(rows.map((r) => r.yearSales));
   // All annual contracts start in month 1. Costs are net of deductible input VAT.
   let balance = -initial,
     credit = 0;
@@ -126,8 +129,9 @@ export function forecast(s: Model) {
   });
   return {
     rows,
-    monthQuote: sum(rows.map((p) => p.monthQuote)),
-    yearQuote: sum(rows.map((p) => p.yearQuote)),
+    monthSales,
+    monthCount: sum(rows.map((p) => p.m)),
+    yearCount: sum(rows.map((p) => p.y)),
     paid,
     subscriptions,
     direct,

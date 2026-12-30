@@ -394,69 +394,177 @@
     width: 13%;
   }
 }
-.efp-cycle {
+.efp-periods {
+  container-type: inline-size;
+  margin-bottom: 12px;
+}
+.efp-plan-list {
+  border: 1px solid #e2e7f3;
+  border-radius: 18px;
+  overflow: hidden;
+}
+.efp-grid-row {
+  display: grid;
+  grid-template-columns: 12% 44% 44%;
+  align-items: stretch;
+}
+.efp-grid-row + .efp-grid-row {
+  border-top: 1px solid #dde4f3;
+}
+.efp-grid-row > div,
+.efp-grid-row > strong {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
+  gap: 9px;
+  padding: 12px;
+  min-width: 0;
 }
-.efp-cycle b {
-  margin-right: 8px;
+.efp-brand {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.25px;
 }
-.efp .efp-cycle button {
-  font-size: 13px;
-  padding: 6px 12px;
+.efp-brand i {
+  width: 5px;
+  height: 21px;
+  flex: none;
+  border-radius: 6px;
 }
-.efp .efp-edit td.efp-picked {
-  background: #ecf6ff;
-  color: #154fab;
+.efp-month {
+  --accent: #1056ad;
+  --wash: #f1f8ff;
+  --border: #bddbff;
+  --grad: linear-gradient(118deg, #1472d8, #3a92e9);
+}
+.efp-year {
+  --accent: #6833b7;
+  --wash: #f8f4ff;
+  --border: #dfccfc;
+  --grad: linear-gradient(118deg, #6933c6, #9556eb);
+}
+.efp-grid-row :is(.efp-month, .efp-year) {
+  color: var(--accent);
+  background: var(--wash);
+  border-left: 1px solid var(--border);
+}
+.efp-grid-row label {
+  flex: 1;
+  min-width: 0;
+  color: var(--accent);
+  font-weight: 600;
+}
+.efp-grid-row label:nth-of-type(2) {
+  flex: 1.24;
+}
+.efp-grid-row input {
+  border-color: var(--border);
+  color: #152248;
+  background: white;
+  font-size: 16px;
+  font-weight: 650;
+  padding: 8px;
+}
+.efp-grid-row input:focus {
+  outline: 2px solid var(--accent);
+  box-shadow: 0 2px 10px var(--border);
+}
+.efp-grid-row .efp-amount {
+  flex: 1.6;
+  text-align: right;
+  min-width: 0;
+}
+.efp-amount small {
+  color: var(--accent);
+}
+.efp-amount strong {
+  display: block;
+  margin-top: 4px;
+  padding: 8px 0;
+  font-size: 16px;
+}
+.efp-grid-top {
+  background: #eff2fa;
+}
+.efp .efp-grid-top > div {
+  justify-content: center;
+  color: white;
+  background: var(--grad);
+  font-size: 16px;
   font-weight: 700;
 }
-.efp-prices {
-  display: flex;
-  gap: 6px;
-  margin-top: 3px;
+.efp-grid-total {
+  background: #f3f6fc;
 }
-.efp .efp-prices label span {
-  display: block;
-  font-size: 12px;
-  text-align: left;
-  color: #555f7b;
+.efp-grid-total > div {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-weight: 600;
 }
-.efp .efp-prices input {
-  font-size: 14px;
-  min-width: 80px;
-  min-height: 32px;
-  padding: 5px 7px;
+.efp .efp-grid-total > div {
+  background: var(--border);
 }
-.efp .efp-edit .efp-count label + label {
-  margin-top: 5px;
+.efp-grid-total b {
+  font-size: 17px;
 }
-@media (min-width: 761px) {
-  .efp-edit th:has(.efp-prices) {
-    width: 22%;
-    min-width: 205px;
+.efp-mobile-period {
+  display: none;
+}
+@container (max-width:1050px) {
+  .efp-grid-row {
+    grid-template-columns: 1fr 1fr;
   }
-  .efp-edit:has(.efp-prices) thead tr:first-child th:nth-child(3) {
-    background: #daecff;
-    color: #224dae;
-  }
-}
-@media (max-width: 760px) {
-  .efp-edit .efp-count {
+  .efp-grid-row > .efp-brand,
+  .efp-grid-row > strong {
     grid-column: 1/-1;
+    padding: 8px 12px;
+  }
+  .efp-grid-top > strong {
+    display: none;
+  }
+  .efp-grid-row > div {
+    padding: 9px;
+  }
+}
+@container (max-width:720px) {
+  .efp-grid-row {
+    grid-template-columns: 100%;
+  }
+  .efp-grid-top {
+    display: none;
+  }
+  .efp-grid-row > div {
+    flex-wrap: wrap;
+    border-left: 0 !important;
+  }
+  .efp-mobile-period {
+    display: block;
+    width: 100%;
+  }
+  .efp-month,
+  .efp-year {
+    border-top: 1px solid var(--border);
+  }
+  .efp-grid-row > .efp-brand {
+    background: #fff;
+    padding: 13px;
+  }
+  .efp-grid-total > strong {
+    padding: 12px;
+  }
+  .efp-grid-total b {
+    font-size: 15px;
+  }
+}
+@container (max-width:410px) {
+  .efp-grid-row .efp-amount {
+    flex: 1 0 100%;
     display: flex;
-    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
   }
-  .efp-count label,
-  .efp-prices label {
-    flex: 1;
-  }
-  .efp .efp-edit .efp-count label + label {
-    margin-top: 0;
-  }
-  .efp .efp-prices input {
-    font-size: 16px;
+  .efp-amount strong {
+    margin: 0;
+    padding: 2px 0;
   }
 }

@@ -40,17 +40,28 @@ test("zero volume, edited prices and add-ons", () => {
   close(r.cost, 100000 + 300 + 240 + 2198 * 0.03);
   close(r.volume(1), r.profit);
 });
-test("same company count quotes both cycles without double counting subscriptions", () => {
+test("monthly and annual subscriptions keep independent counts, prices and cash flows", () => {
   const s = scenario();
-  const r = forecast(s);
-  close(r.monthQuote, 51800);
-  close(r.yearQuote, 518000);
-  s.plans[0].m = 5;
-  s.plans[0].y = 15;
+  close(forecast(s).annual, 0);
+  s.plans[0].y = 5;
   s.plans[1].m = 1;
+  s.plans[1].y = 2;
   s.plans[1].annual = 30000;
   const mixed = forecast(s);
-  close(mixed.monthQuote, 55390);
-  close(mixed.yearQuote, 548000);
-  close(mixed.subscriptions, 5 * 2590 + (15 * 25900) / 12 + 3590);
+  assert.deepEqual(
+    [mixed.monthCount, mixed.yearCount, mixed.paid],
+    [21, 7, 28],
+  );
+  close(mixed.monthSales, 55390);
+  close(mixed.annual, 189500);
+  close(mixed.subscriptions, 55390 + 189500 / 12);
+  close(mixed.cash[0].receipts, 244890);
+  close(mixed.cash[1].receipts, 55390);
+  s.inclusive = true;
+  s.plans[0].m = 0;
+  const changed = forecast(s);
+  close(changed.monthSales, 3590 / 1.07);
+  close(changed.annual, 189500 / 1.07);
+  close(changed.rows[0].monthSales, 0);
+  close(changed.rows[0].yearSales, 129500 / 1.07);
 });
