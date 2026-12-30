@@ -1,7 +1,22 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import {
-  Receipt,
+  Percent,
+  Layers,
+  Coins,
+  CirclePlus,
+  Store,
+  Megaphone,
+  Landmark,
+  Crown,
+  Rocket,
+  Gem,
+  ChartColumn,
+  BriefcaseBusiness,
+  Users,
+  Monitor,
+  Target,
+  Building2,
   ChevronDown,
   CalendarDays,
   CalendarRange,
@@ -19,6 +34,17 @@ import {
 } from "@/lib/financial-model";
 import { adSlots, slotNames } from "@/lib/ad-placements";
 import "./admin-financial.css";
+const panelIcons = [
+  Layers,
+  Wallet,
+  CirclePlus,
+  Store,
+  Megaphone,
+  Percent,
+  ChartNoAxesCombined,
+  Landmark,
+];
+const planIcons = [Crown, Rocket, ChartColumn, Gem];
 const fmt = (n: number) =>
   n.toLocaleString("en-US", {
     minimumFractionDigits: 2,
@@ -510,6 +536,142 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
       </div>
     );
   }
+  function jump(id: string) {
+    if (sections.includes(id))
+      setExpanded((ids) => (ids.includes(id) ? ids : [...ids, id]));
+    requestAnimationFrame(() => {
+      const target = document.getElementById("efp-" + id);
+      target?.scrollIntoView({ block: "start" });
+      target?.focus({ preventScroll: true });
+    });
+  }
+  function preview(id: string) {
+    const num = (n: number) =>
+      n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    const line = (label: string, value: string, Icon?: typeof Wallet) => (
+      <span key={label} className="efp-mini-line">
+        {Icon && <Icon size={13} />}
+        <span>{label}</span>
+        <b>{value}</b>
+      </span>
+    );
+    switch (id) {
+      case "02":
+        return (
+          <span className="efp-mini-table">
+            {[
+              ["แพ็กเกจ", "AI", "พื้นที่", "ดูแล"],
+              ...r.rows.map((p) => [p.name, ...p.costs.map(num)]),
+            ].map((row) => (
+              <span key={row[0]}>
+                {row.map((x, i) => (
+                  <span key={i}>{x}</span>
+                ))}
+              </span>
+            ))}
+          </span>
+        );
+      case "03":
+        return s.fixed
+          .slice(0, 5)
+          .map((v, i) =>
+            line(
+              expenseNames(false)[i],
+              num(v),
+              [Users, BriefcaseBusiness, Monitor, Target, Building2][i],
+            ),
+          );
+      case "04":
+        return (
+          <>
+            {s.extras.slice(0, 3).map((e) => line(e.name, num(e.price)))}
+            <span className="efp-more">ดูทั้งหมด ({s.extras.length} รายการ)</span>
+          </>
+        );
+      case "05":
+        return (
+          <span className="efp-store">
+            <svg viewBox="0 0 96 78" aria-hidden="true">
+              <defs>
+                <linearGradient id="efp-roof" x2="0" y2="1">
+                  <stop stopColor="#cd8fff" />
+                  <stop offset="1" stopColor="#7020c9" />
+                </linearGradient>
+              </defs>
+              <rect
+                x="11"
+                y="23"
+                width="74"
+                height="47"
+                rx="4"
+                fill="#9750ed"
+              />
+              <rect x="16" y="27" width="64" height="39" fill="#f6eaff" />
+              <path d="M6 23 19 6H77L90 23Z" fill="url(#efp-roof)" />
+              <path
+                d="M20 23 29 6H39L34 23H48V6H58L62 23H76L68 6H77L90 23Z"
+                fill="#fff2ff"
+              />
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <path
+                  key={i}
+                  transform={`translate(${6 + i * 14} 22)`}
+                  d="M0 0h14v5a7 7 0 0 1-14 0Z"
+                  fill={i % 2 ? "#e0bdff" : "url(#efp-roof)"}
+                />
+              ))}
+              <path
+                d="M36 40h5l4 12h13l4-9H43M45 57h1m10 0h1"
+                fill="none"
+                stroke="#8934de"
+                strokeWidth="3.5"
+                strokeLinecap="round"
+              />
+              <path d="M4 69H92L85 74H11Z" fill="#6223b9" />
+              <path d="M3 50H20L23 71H1ZM72 47H91L95 71H70Z" fill="#ffad54" />
+              <path
+                d="M7 52V47a5 5 0 0 1 10 0V52M77 51V45a5 5 0 0 1 10 0V51"
+                stroke="#d07732"
+                fill="none"
+                strokeWidth="2"
+              />
+            </svg>
+            <span>
+              {line("ระบบ", num(s.systems.length))}
+              {line(
+                "ขายได้",
+                num(s.systems.reduce((v, e) => v + e.qty, 0)) + " สิทธิ์",
+              )}
+              {line("บาท/เหรียญ", num(s.coinRate))}
+            </span>
+          </span>
+        );
+      case "06":
+        return r.placements.map((p) =>
+          line(slotNames[p.slot], num(p.qty) + " ครั้ง"),
+        );
+      case "07":
+        return (
+          <>
+            {line("ภาษีขาย", s.vat + "%")}
+            {line("ภาษีซื้อ/เดือน", num(s.inputVAT))}
+            {line("ค่ารับเงิน", num(r.fees))}
+          </>
+        );
+      case "08":
+        return (
+          <>
+            {line("รายได้ปีแรก", num(r.yearRevenue))}
+            {line("ต้นทุนปีแรก", num(r.yearRevenue - r.yearProfit))}
+            {line("เงินลงทุน", num(r.initial))}
+          </>
+        );
+      case "09":
+        return [0, 5, 11].map((i) =>
+          line("สิ้นเดือน " + (i + 1), num(r.cash[i].balance)),
+        );
+    }
+  }
   function compactRow(
     id: string,
     title: string,
@@ -517,24 +679,27 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
     value: number,
   ) {
     const open = expanded.includes(id);
+    const Icon = panelIcons[Number(id) - 2];
     return (
       <button
         className="efp-summary"
         type="button"
         aria-expanded={open}
+        aria-label={id + " " + title + " " + money(value)}
         onClick={() =>
-          setExpanded((ids) =>
-            open ? ids.filter((i) => i !== id) : [...ids, id],
-          )
+          open ? setExpanded((ids) => ids.filter((i) => i !== id)) : jump(id)
         }
       >
-        <i>{id}</i>
-        <span>
-          {title}
+        <i>
+          <Icon size={16} />
+        </i>
+        <span className="efp-card-title">
+          {id} {title}
           <small>{detail}</small>
         </span>
         <strong>{money(value)}</strong>
-        <ChevronDown size={15} />
+        <ChevronDown size={14} />
+        {!open && <span className="efp-preview">{preview(id)}</span>}
       </button>
     );
   }
@@ -592,7 +757,12 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
         <div className="efp-head">
           <div>
             <h2>
-              <Calculator /> Financial
+              <Calculator className="efp-wide" />
+              <ChartNoAxesCombined className="efp-phone" />
+              <span>
+                Financial
+                <small className="efp-phone">ภาพรวมการเงินและรายได้</small>
+              </span>
             </h2>
             <small className="efp-wide">
               แบบจำลองสำหรับผู้บริหาร · {status} · การแก้ไขไม่กระทบราคาขายจริง
@@ -615,34 +785,47 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
               <ArrowUpRight />
               รายได้เฉลี่ยก่อน VAT
             </span>
-            <strong>{money(r.revenue)}</strong>รายเดือน {r.monthCount} · รายปี{" "}
-            {r.yearCount} บริษัท
+            <strong data-long={money(r.revenue).length > 10}>
+              {money(r.revenue)}
+            </strong>
+            รายเดือน {r.monthCount} · รายปี {r.yearCount} บริษัท
           </div>
           <div>
             <span>
-              <Receipt className="efp-phone" />
+              <Percent className="efp-phone" />
               ภาษีขายเฉลี่ย {s.vat}%
             </span>
-            <strong>{money(r.vat)}</strong>รวม VAT {money(r.revenue + r.vat)}
+            <strong data-long={money(r.vat).length > 10}>{money(r.vat)}</strong>
+            รวม VAT {money(r.revenue + r.vat)}
           </div>
           <div>
             <span>
               <Wallet />
               ต้นทุนรวมต่อเดือน
             </span>
-            <strong>{money(r.cost)}</strong>รวมค่ารับชำระ {s.fee}%
+            <strong data-long={money(r.cost).length > 10}>
+              {money(r.cost)}
+            </strong>
+            รวมค่ารับชำระ {s.fee}%
           </div>
           <div>
             <span>
               <ChartNoAxesCombined />
               {r.profit < 0 ? "ขาดทุน" : "กำไร"}เดือนปกติ
             </span>
-            <strong>{money(r.profit)}</strong>อัตรากำไร {margin(r.margin)}
+            <strong data-long={money(r.profit).length > 10}>
+              {money(r.profit)}
+            </strong>
+            อัตรากำไร {margin(r.margin)}
           </div>
         </div>
         <section tabIndex={-1} id="efp-01" className="efp-sheet">
           <h3>
-            <i>01</i>แพ็กเกจและยอดขาย
+            <i>
+              <span className="efp-wide">01</span>
+              <Layers className="efp-phone" size={16} />
+            </i>
+            แพ็กเกจและยอดขาย
           </h3>{" "}
           <div className="efp-caption">
             <small>
@@ -675,7 +858,13 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
               {r.rows.map((p, i) => (
                 <div className="efp-grid-row" key={p.name}>
                   <div className="efp-brand">
-                    <i style={{ background: colors[i] }} />
+                    <i style={{ background: colors[i] }}>
+                      {planIcons.map((Icon, j) =>
+                        j === i ? (
+                          <Icon key={j} className="efp-phone" size={13} />
+                        ) : null,
+                      )}
+                    </i>
                     {p.name}
                     <small className="efp-phone">
                       {p.count.toLocaleString("en-US")} บริษัท
@@ -747,6 +936,22 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
             ยอดขายก่อน VAT · รายได้เฉลี่ยต่อเดือน = ยอดรายเดือน + ยอดรายปี ÷ 12
           </small>
         </section>
+        <nav className="efp-phone efp-shortcuts" aria-label="ทางลัดการเงิน">
+          {[Coins, Wallet, CirclePlus, Megaphone, Store].map((Icon, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => jump(["02", "03", "04", "06", "05"][i])}
+            >
+              <Icon size={23} />
+              <span>
+                {["ต้นทุน", "ค่าใช้จ่าย", "รายได้", "รายได้", "ขายระบบ"][i]}
+                <br />
+                {["แพ็กเกจ", "ประจำ", "ส่วนเสริม", "โฆษณา", "App Shop"][i]}
+              </span>
+            </button>
+          ))}
+        </nav>
         <div className="efp-phone efp-overview">
           <b>สรุปและแก้ไขตัวเลข</b>
           <button
@@ -1323,16 +1528,7 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
           <select
             aria-label="ไปยังส่วนที่ต้องการ"
             value=""
-            onChange={(e) => {
-              const target = document.getElementById(e.currentTarget.value);
-              const id = e.currentTarget.value.slice(-2);
-              if (sections.includes(id))
-                setExpanded((ids) => (ids.includes(id) ? ids : [...ids, id]));
-              requestAnimationFrame(() =>
-                target?.scrollIntoView({ block: "start" }),
-              );
-              target?.focus({ preventScroll: true });
-            }}
+            onChange={(e) => jump(e.currentTarget.value.slice(-2))}
           >
             <option value="" disabled>
               ไปที่ส่วน…
@@ -1358,7 +1554,9 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
             <span className="efp-phone">
               {r.profit < 0 ? "ขาดทุน" : "กำไร"} / เดือน
             </span>{" "}
-            <strong>{money(r.profit)}</strong>
+            <strong className={r.profit < 0 ? "efp-red" : ""}>
+              {money(r.profit)}
+            </strong>
           </span>
           <button className="efp-save" onClick={save}>
             <Download size={18} /> บันทึกภาพรวม
