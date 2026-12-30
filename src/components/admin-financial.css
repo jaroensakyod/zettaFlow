@@ -394,3 +394,69 @@
     width: 13%;
   }
 }
+.efp-cycle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.efp-cycle b {
+  margin-right: 8px;
+}
+.efp .efp-cycle button {
+  font-size: 13px;
+  padding: 6px 12px;
+}
+.efp .efp-edit td.efp-picked {
+  background: #ecf6ff;
+  color: #154fab;
+  font-weight: 700;
+}
+.efp-prices {
+  display: flex;
+  gap: 6px;
+  margin-top: 3px;
+}
+.efp .efp-prices label span {
+  display: block;
+  font-size: 12px;
+  text-align: left;
+  color: #555f7b;
+}
+.efp .efp-prices input {
+  font-size: 14px;
+  min-width: 80px;
+  min-height: 32px;
+  padding: 5px 7px;
+}
+.efp .efp-edit .efp-count label + label {
+  margin-top: 5px;
+}
+@media (min-width: 761px) {
+  .efp-edit th:has(.efp-prices) {
+    width: 22%;
+    min-width: 205px;
+  }
+  .efp-edit:has(.efp-prices) thead tr:first-child th:nth-child(3) {
+    background: #daecff;
+    color: #224dae;
+  }
+}
+@media (max-width: 760px) {
+  .efp-edit .efp-count {
+    grid-column: 1/-1;
+    display: flex;
+    gap: 8px;
+  }
+  .efp-count label,
+  .efp-prices label {
+    flex: 1;
+  }
+  .efp .efp-edit .efp-count label + label {
+    margin-top: 0;
+  }
+  .efp .efp-prices input {
+    font-size: 16px;
+  }
+}

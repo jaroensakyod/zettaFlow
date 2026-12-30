@@ -168,10 +168,9 @@ function report(canvas: HTMLCanvasElement, s: Model) {
 export function Financial({ load }: { load?: () => Promise<PriceList> }) {
   const [tab, show] = useState(0),
     [compare, setCompare] = useState([20, 50, 100]);
-  const [catalog, prices] = useState<PriceList>(),
-    [s, update] = useState(() => scenario()),
+  const [s, update] = useState(() => scenario(undefined, "empty")),
     [status, msg] = useState(load ? "กำลังอ่านราคา…" : "ราคาเริ่มต้น"),
-    [version, reset] = useState(0);
+    [cycle, setCycle] = useState<"m" | "y" | "both">("m");
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (!load) return;
@@ -179,8 +178,7 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
     load()
       .then((c) => {
         if (live) {
-          prices(c);
-          update(scenario(c));
+          update(scenario(c, "empty"));
           msg("อ้างอิงราคาในหลังบ้านก่อนปรับ");
         }
       })
@@ -198,32 +196,17 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
     f(next);
     update(next);
   }
-  function preset(key: string) {
-    const next = scenario(catalog, key);
-    if (key === "blank") {
-      next.plans.forEach((p) => {
-        p.price = 0;
-        p.annual = 0;
-        p.costs.fill(0);
-      });
-      next.extras.forEach((e) => {
-        e.price = 0;
-        e.cost = 0;
-      });
-      next.fixed.fill(0);
-      next.initial.fill(0);
-      next.freeCost =
-        next.fee =
-        next.vat =
-        next.setup =
-        next.setupCost =
-        next.target =
-          0;
+  function switchCycle(mode: typeof cycle) {
+    if (mode !== "both") {
+      change((a) =>
+        a.plans.forEach((p) => {
+          const count = p.m + p.y;
+          p.m = mode === "m" ? count : 0;
+          p.y = mode === "y" ? count : 0;
+        }),
+      );
     }
-    show(0);
-    setCompare([20, 50, 100]);
-    update(next);
-    reset((v) => v + 1);
+    setCycle(mode);
   }
   function field(
     title: string,
@@ -268,7 +251,7 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
   }
   if (status === "กำลังอ่านราคา…") return <p>{status}</p>;
   return (
-    <div className="efp" key={version}>
+    <div className="efp">
       <div className="efp-head">
         <div>
           <h2>
@@ -283,14 +266,6 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
         </button>
       </div>
       <canvas hidden ref={canvas} />
-      <div className="efp-nav">
-        <b>เริ่มจาก</b>
-        <button onClick={() => preset("starter")}>Starter 20 บริษัท</button>
-        <button onClick={() => preset("mix")}>คละ 50 บริษัท</button>
-        <button onClick={() => preset("empty")}>ราคาเดิม 0 บริษัท</button>
-        <button onClick={() => preset("blank")}>กรอกเองจากศูนย์</button>
-        <small>เลือกชุดใหม่จะแทนค่าที่กรอกไว้</small>
-      </div>
       <div className="efp-kpi" aria-live="polite">
         <div>
           <span>
@@ -339,6 +314,20 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
             ราคาขาย{s.inclusive ? "รวม" : "ยังไม่รวม"} VAT {s.vat}% · หน่วยบาท
           </small>
         </div>
+        {tab === 0 && (
+          <div className="efp-cycle">
+            <b>รอบที่ใช้คำนวณกำไร</b>
+            {(["m", "y", "both"] as const).map((mode, i) => (
+              <button
+                key={mode}
+                aria-pressed={cycle === mode}
+                onClick={() => switchCycle(mode)}
+              >
+                {["รายเดือน", "รายปี", "แยกจำนวนรายเดือน / ปี"][i]}
+              </button>
+            ))}
+          </div>
+        )}
         {tab < 2 && (
           <div className="efp-scroll">
             <table className="efp-edit" key={tab}>
@@ -347,8 +336,10 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
                   <th rowSpan={2}>แพ็กเกจ</th>
                   {tab === 0 ? (
                     <>
-                      <th colSpan={2}>สมัครรายเดือน</th>
-                      <th colSpan={2}>สมัครรายปี</th>
+                      <th rowSpan={2}>
+                        {cycle === "both" ? "บริษัท (เดือน / ปี)" : "จำนวนบริษัท"}
+                      </th>
+                      <th colSpan={2}>เทียบราคาเมื่อทุกบริษัทเลือกรอบเดียวกัน</th>
                     </>
                   ) : (
                     <>
@@ -360,7 +351,7 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
                 </tr>
                 <tr>
                   {(tab === 0
-                    ? ["บริษัท", "ราคา / เดือน", "บริษัท", "ราคา / ปี"]
+                    ? ["รวมรายเดือน", "รวมรายปี"]
                     : ["AI", "พื้นที่", "ดูแลเพิ่ม"]
                   ).map((h, i) => (
                     <th key={i}>{h}</th>
@@ -375,26 +366,51 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
                   <tr key={p.name}>
                     <th scope="row" style={{ color: colors[i] }}>
                       {p.name}
+                      {tab === 0 && (
+                        <div className="efp-prices">
+                          {(["price", "annual"] as const).map((k, j) => (
+                            <Field
+                              key={k}
+                              context={p.name}
+                              title={j ? "฿ / ปี" : "฿ / เดือน"}
+                              value={p[k]}
+                              set={(n) => change((a) => (a.plans[i][k] = n))}
+                            />
+                          ))}
+                        </div>
+                      )}
                     </th>
                     {tab === 0 ? (
-                      (["m", "price", "y", "annual"] as const).map((k, j) => (
-                        <td key={k}>
-                          <Field
-                            context={p.name}
-                            title={
-                              [
-                                "บริษัท / รายเดือน",
-                                "ราคา / เดือน",
-                                "บริษัท / รายปี",
-                                "ราคา / ปี",
-                              ][j]
-                            }
-                            count={j % 2 === 0}
-                            value={p[k]}
-                            set={(n) => change((a) => (a.plans[i][k] = n))}
-                          />
+                      <>
+                        <td className="efp-count">
+                          {(["m", "y"] as const)
+                            .filter((k) => cycle === "both" || cycle === k)
+                            .map((k) => (
+                              <Field
+                                key={k}
+                                context={p.name}
+                                title={
+                                  k === "m" ? "บริษัท / รายเดือน" : "บริษัท / รายปี"
+                                }
+                                count
+                                value={p[k]}
+                                set={(n) => change((a) => (a.plans[i][k] = n))}
+                              />
+                            ))}
                         </td>
-                      ))
+                        <td
+                          data-title="รวมรายเดือน"
+                          className={cycle === "m" ? "efp-picked" : ""}
+                        >
+                          {fmt(p.monthQuote)}
+                        </td>
+                        <td
+                          data-title="รวมรายปี"
+                          className={cycle === "y" ? "efp-picked" : ""}
+                        >
+                          {fmt(p.yearQuote)}
+                        </td>
+                      </>
                     ) : (
                       <>
                         <td data-title="บริษัท">{p.count}</td>
@@ -427,7 +443,13 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
               </tbody>
               <tfoot>
                 <tr>
-                  <th colSpan={5}>รวม {r.paid} บริษัท</th>
+                  <th colSpan={tab === 0 ? 2 : 5}>รวม {r.paid} บริษัท</th>
+                  {tab === 0 && (
+                    <>
+                      <td data-title="รวมรายเดือน">{fmt(r.monthQuote)}</td>
+                      <td data-title="รวมรายปี">{fmt(r.yearQuote)}</td>
+                    </>
+                  )}
                   <td data-title="รายได้">{fmt(r.subscriptions)}</td>
                   <td data-title="ต้นทุน + ค่ารับเงิน">{fmt(packageCost)}</td>
                   <td data-title="ส่วนเหลือ">
@@ -440,6 +462,7 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
         )}
         {tab < 2 && (
           <small>
+            {tab === 0 && "ยอดเปรียบเทียบใช้ราคาที่กรอก ไม่บวกสองรอบเข้าด้วยกัน · "}
             รายได้รายปีเฉลี่ย 12 เดือน · ส่วนเหลือของแพ็กเกจยังไม่หักค่าใช้จ่ายประจำและบัญชีฟรี
           </small>
         )}

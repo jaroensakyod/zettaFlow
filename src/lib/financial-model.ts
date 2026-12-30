@@ -68,7 +68,15 @@ export function forecast(s: Model) {
     const count = p.m + p.y,
       revenue = net(p.m * p.price + (p.y * p.annual) / 12);
     const direct = count * sum(p.costs);
-    return { ...p, count, revenue, direct, left: revenue * (1 - fee) - direct };
+    return {
+      ...p,
+      count,
+      monthQuote: count * p.price,
+      yearQuote: count * p.annual,
+      revenue,
+      direct,
+      left: revenue * (1 - fee) - direct,
+    };
   });
   const paid = sum(rows.map((r) => r.count)),
     subscriptions = sum(rows.map((r) => r.revenue)),
@@ -118,6 +126,8 @@ export function forecast(s: Model) {
   });
   return {
     rows,
+    monthQuote: sum(rows.map((p) => p.monthQuote)),
+    yearQuote: sum(rows.map((p) => p.yearQuote)),
     paid,
     subscriptions,
     direct,

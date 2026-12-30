@@ -40,3 +40,17 @@ test("zero volume, edited prices and add-ons", () => {
   close(r.cost, 100000 + 300 + 240 + 2198 * 0.03);
   close(r.volume(1), r.profit);
 });
+test("same company count quotes both cycles without double counting subscriptions", () => {
+  const s = scenario();
+  const r = forecast(s);
+  close(r.monthQuote, 51800);
+  close(r.yearQuote, 518000);
+  s.plans[0].m = 5;
+  s.plans[0].y = 15;
+  s.plans[1].m = 1;
+  s.plans[1].annual = 30000;
+  const mixed = forecast(s);
+  close(mixed.monthQuote, 55390);
+  close(mixed.yearQuote, 548000);
+  close(mixed.subscriptions, 5 * 2590 + (15 * 25900) / 12 + 3590);
+});
