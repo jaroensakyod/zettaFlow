@@ -1,0 +1,230 @@
+.efp {
+  color: #1c2243;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.efp * {
+  box-sizing: border-box;
+}
+.efp-head,
+.efp-nav,
+.efp-line,
+.efp h2,
+.efp button,
+.efp-kpi span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.efp-head,
+.efp-line {
+  justify-content: space-between;
+}
+.efp h2,
+.efp h3 {
+  margin: 0 0 6px;
+  font-weight: 750;
+  line-height: 1.45;
+}
+.efp h2 {
+  font-size: 26px;
+  color: #362063;
+}
+.efp h3 {
+  font-size: 17px;
+}
+.efp small,
+.efp label {
+  font-size: 13px;
+  color: #585e79;
+  line-height: 1.65;
+}
+.efp button {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  background: white;
+  border: 1px solid #dedff0;
+  border-radius: 13px;
+  color: #514079;
+  padding: 9px 14px;
+}
+.efp button:hover,
+.efp button[aria-pressed="true"] {
+  border-color: #7951db;
+  background: #ede8ff;
+}
+.efp button.efp-save {
+  background: linear-gradient(118deg, #774be5, #5125bc);
+  color: white;
+  border: none;
+  box-shadow: 0 6px 16px #6336ca30;
+  padding: 12px 19px;
+}
+.efp-kpi,
+.efp-layout,
+.efp-fields {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.efp-kpi > div,
+.efp section {
+  background: white;
+  border-radius: 21px;
+  box-shadow: 0 5px 16px #38335f08;
+  border: 1px solid #e6e7f2;
+  padding: 19px;
+}
+.efp-kpi > div {
+  background: linear-gradient(125deg, #e6f3ff, #fafcff);
+  color: #294490;
+}
+.efp-kpi > div:nth-child(2) {
+  background: linear-gradient(125deg, #fff0e1, #fffbfa);
+  color: #933d27;
+}
+.efp-kpi > div:last-child {
+  background:
+    radial-gradient(ellipse at top right, #9865f8, transparent 70%),
+    linear-gradient(120deg, #37208a, #5928bd);
+  color: #fff;
+}
+.efp-kpi span {
+  font-weight: 600;
+}
+.efp-kpi strong {
+  display: block;
+  font-size: clamp(21px, 2.1vw, 34px);
+  margin: 7px 0;
+  line-height: 1.35;
+}
+.efp-layout {
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+}
+.efp-layout > div {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.efp-plan {
+  border-top: 1px solid #e4e6f1;
+  margin-top: 12px;
+  padding-top: 8px;
+}
+.efp-line {
+  padding: 7px 0;
+}
+.efp-line b {
+  font-size: 15px;
+}
+.efp-line:last-of-type {
+  color: #5931ba;
+}
+.efp-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(116px, 100%), 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+.efp label {
+  display: block;
+  min-width: 0;
+  font-weight: 500;
+}
+.efp input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  background: #f7f8fe;
+  color: #1d2142;
+  border: 1px solid #dfe2ee;
+  border-radius: 11px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  padding: 9px;
+  margin-top: 4px;
+  text-align: right;
+}
+.efp input:focus {
+  outline: 2px solid #9175ea;
+  background: white;
+}
+.efp summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #5333a1;
+  padding: 5px 0;
+}
+.efp-plan summary {
+  font-size: 13px;
+  color: #626782;
+  font-weight: 500;
+}
+.efp-scroll {
+  overflow: auto;
+}
+.efp table {
+  width: 100%;
+  font-size: 13px;
+  white-space: nowrap;
+  border-collapse: collapse;
+}
+.efp th,
+.efp td {
+  padding: 11px;
+  text-align: right;
+  border-bottom: 1px solid #eeedf6;
+}
+.efp th {
+  background: #f0edff;
+  color: #472d92;
+}
+@media (max-width: 1150px) {
+  .efp-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .efp-kpi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .efp-kpi > div:last-child {
+    grid-column: 1/-1;
+  }
+  .efp-kpi > div,
+  .efp section {
+    padding: 13px;
+  }
+  .efp-kpi > div {
+    font-size: 12px;
+  }
+  .efp-kpi strong {
+    font-size: clamp(16px, 4.6vw, 22px);
+  }
+  .efp-kpi svg {
+    display: none;
+  }
+  .efp button {
+    padding: 9px;
+    font-size: 13px;
+  }
+  .efp-nav {
+    gap: 5px;
+  }
+  .efp-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .efp-head button {
+    width: 100%;
+    justify-content: center;
+  }
+}

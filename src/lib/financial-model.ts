@@ -1,0 +1,153 @@
+import { plans, addons, VAT, overageRates } from "./billing";
+
+export type PriceList = {
+  plans: { id: string; monthly: number; yearly: number }[];
+  addons: { id: string; price: number }[];
+};
+const costs: Record<string, number[]> = {
+  starter: [150, 50, 100],
+  growth: [300, 80, 170],
+  business: [600, 150, 300],
+  enterprise: [1500, 300, 600],
+};
+export function scenario(
+  catalog: PriceList = { plans, addons },
+  preset = "starter",
+) {
+  const mix = preset === "mix";
+  return {
+    plans: plans.map((p, i) => {
+      const price = catalog.plans.find((v) => v.id === p.id) ?? p;
+      return {
+        name: p.name,
+        price: price.monthly,
+        annual: price.yearly,
+        m: mix
+          ? [16, 12, 8, 4][i]
+          : Number(preset === "starter" && i === 0) * 20,
+        y: mix ? [4, 3, 2, 1][i] : 0,
+        costs: [...costs[p.id]],
+      };
+    }),
+    extras: [
+      ...addons.map((a, i) => ({
+        name: a.name,
+        price: catalog.addons.find((v) => v.id === a.id)?.price ?? a.price,
+        cost: [120, 150, 20, 300, 1200, 900][i],
+        qty: 0,
+      })),
+      ...Object.values(overageRates).map((price, i) => ({
+        name: ["เอกสารเกินโควตา", "OCR เกินโควตา", "AI เกินโควตา"][i],
+        price,
+        cost: [0.1, 0.2, 0.4][i],
+        qty: 0,
+      })),
+    ],
+    fixed: [45000, 25000, 8000, 12000, 6000, 4000],
+    initial: [120000, 35000, 30000, 10000, 15000],
+    free: mix ? 100 : 0,
+    freeCost: 20,
+    fee: 3,
+    vat: Math.round(VAT * 100),
+    inclusive: false,
+    inputVAT: 0,
+    installs: mix ? 10 : 0,
+    setup: 5000,
+    setupCost: 2000,
+    target: 50000,
+  };
+}
+export type Model = ReturnType<typeof scenario>;
+const sum = (a: number[]) => a.reduce((s, n) => s + n, 0);
+export function forecast(s: Model) {
+  const rate = s.vat / 100,
+    fee = s.fee / 100;
+  // Catalog prices exclude VAT. Inclusive mode treats edited inputs as gross.
+  const net = (v: number) => (s.inclusive ? v / (1 + rate) : v);
+  const rows = s.plans.map((p) => {
+    const count = p.m + p.y,
+      revenue = net(p.m * p.price + (p.y * p.annual) / 12);
+    const direct = count * sum(p.costs);
+    return { ...p, count, revenue, direct, left: revenue * (1 - fee) - direct };
+  });
+  const paid = sum(rows.map((r) => r.count)),
+    subscriptions = sum(rows.map((r) => r.revenue)),
+    direct = sum(rows.map((r) => r.direct));
+  const extra = net(sum(s.extras.map((a) => a.price * a.qty))),
+    extraCost = sum(s.extras.map((a) => a.cost * a.qty));
+  const revenue = subscriptions + extra,
+    fixed = sum(s.fixed) + s.free * s.freeCost,
+    initial = sum(s.initial);
+  const fees = revenue * fee,
+    cost = fixed + direct + extraCost + fees,
+    profit = revenue - cost;
+  const setup = net(s.installs * s.setup),
+    setupExpense = s.installs * s.setupCost + setup * fee,
+    first = profit + setup - setupExpense;
+  const yearProfit = profit * 12 + setup - setupExpense,
+    yearRevenue = revenue * 12 + setup;
+  const contribution = paid ? (subscriptions * (1 - fee) - direct) / paid : 0,
+    burden = fixed - extra * (1 - fee) + extraCost;
+  const needed = (target: number) =>
+    burden + target <= 0
+      ? 0
+      : contribution > 0
+        ? Math.ceil((burden + target) / contribution - 1e-10)
+        : null;
+  const volume = (n: number) => n * contribution - burden;
+  const monthly = net(sum(rows.map((r) => r.m * r.price))) + extra,
+    annual = net(sum(rows.map((r) => r.y * r.annual)));
+  // All annual contracts start in month 1. Costs are net of deductible input VAT.
+  let balance = -initial,
+    credit = 0;
+  const cash = Array.from({ length: 12 }, (_, i) => {
+    const receipts = monthly + (i === 0 ? annual + setup : 0),
+      output = receipts * rate;
+    const due = output - s.inputVAT - credit;
+    credit = Math.max(0, -due);
+    const expense =
+      fixed +
+      direct +
+      extraCost +
+      receipts * fee +
+      (i === 0 ? s.installs * s.setupCost : 0);
+    const payable = Math.max(0, due);
+    const flow = receipts + output - expense - s.inputVAT - payable;
+    balance += flow;
+    return { receipts, output, payable, credit, expense, flow, balance };
+  });
+  return {
+    rows,
+    paid,
+    subscriptions,
+    direct,
+    extra,
+    extraCost,
+    revenue,
+    fixed,
+    fees,
+    cost,
+    profit,
+    margin: revenue ? profit / revenue : null,
+    setup,
+    setupExpense,
+    first,
+    initial,
+    yearProfit,
+    yearRevenue,
+    contribution,
+    needed,
+    volume,
+    cash,
+    vat: revenue * rate,
+    annual,
+    monthly,
+    payback: !initial
+      ? 0
+      : first >= initial
+        ? 1
+        : profit > 0
+          ? 1 + Math.ceil((initial - first) / profit - 1e-10)
+          : null,
+  };
+}

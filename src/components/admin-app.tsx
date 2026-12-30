@@ -4,7 +4,7 @@
 // uses which package, give / revoke a package), plus the earlier tools (การเงิน, ซัพพอร์ต, โปรโมชัน, ประกาศ).
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import {
-  Activity, BadgeDollarSign, Eye, Bell, Bot, Building2, CalendarClock, ChevronRight, Coins, Crown, Gift, House, Lock,
+  Activity, Calculator, BadgeDollarSign, Eye, Bell, Bot, Building2, CalendarClock, ChevronRight, Coins, Crown, Gift, House, Lock,
   Megaphone, MessageCircle, MessagesSquare, RefreshCw, Search, Settings, ShoppingBag, Sparkles, TriangleAlert, Undo2, Users, X,
   ReceiptText, CircleAlert, UserPlus, type LucideIcon,
 } from "lucide-react";
@@ -20,7 +20,10 @@ import { openCustomerView } from "./support-view";
 import type { CompanyFull } from "@/lib/admin-company";
 import type { AdminCompany, AdminGrant, AdminUser, FeedItem, GrantKind, Overview, Via } from "@/lib/admin-console";
 
-type Section = "home" | "companies" | "packages" | "finance" | "support" | "promos" | "announcements" | "line" | "ai" | "health" | "security" | "shop" | "ads" | "settings";
+import { Financial } from "./admin-financial";
+const loadPrices = async () => (await api("/admin/settings")).catalog;
+
+type Section = "calculator" | "home" | "companies" | "packages" | "finance" | "support" | "promos" | "announcements" | "line" | "ai" | "health" | "security" | "shop" | "ads" | "settings";
 type Item = { key: Section; label: string; icon: LucideIcon; c: [string, string]; soon?: string };
 const menu: { group: string; items: Item[] }[] = [
   { group: "ภาพรวม", items: [{ key: "home", label: "หน้าแรก", icon: House, c: ["#a855f7", "#6d28d9"] }] },
@@ -34,6 +37,7 @@ const menu: { group: string; items: Item[] }[] = [
     group: "รายได้",
     items: [
       { key: "packages", label: "แพ็กเกจและสิทธิ์", icon: Gift, c: ["#f472b6", "#db2777"] },
+      { key: "calculator", label: "Financial · คำนวณ", icon: Calculator, c: ["#22c1ac", "#087c8e"] },
       { key: "finance", label: "การเงิน · สลิป", icon: BadgeDollarSign, c: ["#fbbf24", "#d97706"] },
     ],
   },
@@ -157,6 +161,9 @@ export function AdminApp({ notify }: { notify: (s: string) => void }) {
     [granting, setGranting] = useState<AdminCompany | null | "pick">(null),
     [planFilter, setPlanFilter] = useState(""),
     [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (window.location.hash === "#financial") setSection("calculator");
+  }, []);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
   useEffect(() => {
     let live = true;
@@ -194,6 +201,9 @@ export function AdminApp({ notify }: { notify: (s: string) => void }) {
   const go = (to: Section | "users", plan = "") => {
     const s: Section = to === "users" ? "companies" : to;
     setPeople(to === "users" ? "users" : "companies");
+    if (s === "calculator" || window.location.hash === "#financial") {
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search + (s === "calculator" ? "#financial" : ""));
+    }
     setSection(s);
     setPlanFilter(plan);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -235,7 +245,7 @@ export function AdminApp({ notify }: { notify: (s: string) => void }) {
       </nav>
 
       <div className="ad-main">
-        <div className="ad-bar">
+        <div className="ad-bar" style={section === "calculator" ? { display: "none" } : undefined}>
           <button className="ad-search" onClick={() => setSearching(true)}>
             <Search size={16} />
             <span className="long">ค้นหาบริษัท อีเมล ชื่อผู้ใช้…</span>
@@ -266,7 +276,8 @@ export function AdminApp({ notify }: { notify: (s: string) => void }) {
             {error}
           </p>
         )}
-        {section !== "home" && (
+        {section === "calculator" && <Financial load={loadPrices} />}
+        {section !== "home" && section !== "calculator" && (
           <header className="ad-title">
             <i style={{ background: grad(current.c) }}>
               <current.icon size={20} />
