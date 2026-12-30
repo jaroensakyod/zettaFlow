@@ -501,6 +501,15 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
   const [expanded, setExpanded] = useState<string[]>([]);
   const sections = ["02", "03", "04", "05", "06", "07", "08", "09"];
   const allOpen = sections.every((id) => expanded.includes(id));
+  function mobileColumns(...labels: string[]) {
+    return (
+      <div className="efp-phone efp-colnames" aria-hidden="true">
+        {labels.map((h) => (
+          <span key={h}>{h}</span>
+        ))}
+      </div>
+    );
+  }
   function compactRow(
     id: string,
     title: string,
@@ -753,6 +762,7 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
             <i>02</i>ต้นทุนต่อบริษัท
           </h3>{" "}
           <div className="efp-scroll">
+            {mobileColumns("แพ็กเกจ", "AI", "พื้นที่", "ดูแลเพิ่ม")}
             <table className="efp-edit">
               <thead>
                 <tr>
@@ -779,6 +789,7 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
                   <tr key={p.name}>
                     <th scope="row" style={{ color: colors[i] }}>
                       {p.name}
+                      <small className="efp-phone">{p.count} บริษัท</small>
                     </th>
                     <td data-title="บริษัท">{p.count}</td>
                     {p.costs.map((c, j) => (
@@ -792,7 +803,7 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
                       </td>
                     ))}
                     <td data-title="รายได้">{fmt(p.revenue)}</td>
-                    <td data-title="ต้นทุน + ค่ารับเงิน">
+                    <td data-title="ต้นทุน + ค่ารับเงิน" data-short="ต้นทุนรวม">
                       {fmt(p.revenue - p.left)}
                     </td>
                     <td
@@ -808,7 +819,9 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
                 <tr>
                   <th colSpan={5}>รวม {r.paid} บริษัท</th>
                   <td data-title="รายได้">{fmt(r.subscriptions)}</td>
-                  <td data-title="ต้นทุน + ค่ารับเงิน">{fmt(packageCost)}</td>
+                  <td data-title="ต้นทุน + ค่ารับเงิน" data-short="ต้นทุนรวม">
+                    {fmt(packageCost)}
+                  </td>
                   <td data-title="ส่วนเหลือ">
                     {fmt(r.subscriptions - packageCost)}
                   </td>
@@ -833,8 +846,14 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
             {(["fixed", "initial"] as const).map((k, i) => (
               <section key={k}>
                 <h3>
-                  {i ? "เงินลงทุนครั้งเดียว" : "ค่าใช้จ่ายประจำและบัญชีฟรี / เดือน"} ·{" "}
-                  {money(i ? r.initial : r.fixed)}
+                  <span className="efp-wide">
+                    {i ? "เงินลงทุนครั้งเดียว" : "ค่าใช้จ่ายประจำและบัญชีฟรี / เดือน"}{" "}
+                    ·{" "}
+                  </span>
+                  <span className="efp-phone">
+                    {i ? "ลงทุนครั้งเดียว" : "ค่าใช้จ่ายต่อเดือน"}
+                  </span>
+                  <b>{money(i ? r.initial : r.fixed)}</b>
                 </h3>
                 <div className="efp-fields">
                   {s[k].map((v, j) => (
@@ -855,7 +874,9 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
               </section>
             ))}
             <section>
-              <h3>งานติดตั้งครั้งเดียว · รายได้ {money(r.setup)}</h3>
+              <h3>
+                งานติดตั้งครั้งเดียว <b>รายได้ {money(r.setup)}</b>
+              </h3>
               <div className="efp-fields">
                 {field("จำนวนงานเดือนแรก", "installs", true)}
                 {field("ราคาต่องาน", "setup")}
@@ -870,6 +891,7 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
             <i>04</i>ส่วนเสริมรายเดือน
           </h3>{" "}
           <div className="efp-scroll">
+            {mobileColumns("ส่วนเสริม", "หน่วย", "ราคา", "ต้นทุน")}
             <table className="efp-edit">
               <thead>
                 <tr>
@@ -954,7 +976,8 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
               {key === "systems" ? (
                 <div className="efp-rate">
                   {field("บาทต่อเหรียญ", "coinRate")}
-                  <small>
+                  <small className="efp-phone">ใช้กับระบบและโฆษณา</small>
+                  <small className="efp-wide">
                     ใช้ร่วมกับโฆษณา · เริ่มจากราคาต่อเหรียญต่ำสุดของแพ็กเติมเงิน
                     ปรับตามยอดขายเฉลี่ยได้
                     <br />
@@ -962,10 +985,16 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
                   </small>
                 </div>
               ) : (
-                <small>
-                  กรอกจำนวนครั้งที่ขายต่อเดือนแยกตามตำแหน่ง ถ้าโฆษณาเดียวลง 2 จุด
-                  ให้กรอกจุดละ 1 ครั้ง · ใช้อัตรา {fmt(s.coinRate)} บาทต่อเหรียญจากข้อ 05
-                </small>
+                <div>
+                  <small className="efp-phone">
+                    นับแยกแต่ละตำแหน่ง · {fmt(s.coinRate)} บาท/เหรียญ
+                  </small>
+                  <small className="efp-wide">
+                    กรอกจำนวนครั้งที่ขายต่อเดือนแยกตามตำแหน่ง ถ้าโฆษณาเดียวลง 2 จุด
+                    ให้กรอกจุดละ 1 ครั้ง · ใช้อัตรา {fmt(s.coinRate)} บาทต่อเหรียญจากข้อ
+                    05
+                  </small>
+                </div>
               )}
               {key === "ads" && (
                 <div className="efp-placements">
@@ -975,7 +1004,25 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
                       ขายรวม {r.soldSlots.toLocaleString("en-US")} ครั้ง / เดือน
                     </b>
                   </div>
-                  <div className="efp-placement-grid">
+                  <div
+                    className="efp-phone efp-slotlabels"
+                    style={{
+                      gridTemplateColumns:
+                        "minmax(0,1.8fr) repeat(" +
+                        s.ads.length +
+                        ",minmax(0,1fr)) minmax(0,.7fr)",
+                    }}
+                  >
+                    <span>ตำแหน่ง</span>
+                    {s.ads.map((a, i) => (
+                      <span key={i}>{a.name}</span>
+                    ))}
+                    <span>รวม</span>
+                  </div>
+                  <div
+                    className="efp-placement-grid"
+                    data-matrix={s.ads.length === 3}
+                  >
                     {r.placements.map(({ slot, qty }, index) => (
                       <div key={slot}>
                         <strong>
@@ -994,7 +1041,11 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
                             }
                           />
                         ))}
-                        <b>รวม {qty.toLocaleString("en-US")} ครั้ง / เดือน</b>
+                        <b>
+                          <span className="efp-wide">รวม </span>
+                          {qty.toLocaleString("en-US")}
+                          <span className="efp-wide"> ครั้ง / เดือน</span>
+                        </b>
                       </div>
                     ))}
                   </div>
@@ -1008,10 +1059,22 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
                   รายได้ต่อปี <b>{money(group.income * 12)}</b>
                 </span>
                 <span>
-                  เหลือหลังหักต้นทุนและค่ารับเงิน / เดือน <b>{money(group.left)}</b>
+                  <em className="efp-wide" style={{ fontStyle: "normal" }}>
+                    เหลือหลังหักต้นทุนและค่ารับเงิน / เดือน
+                  </em>
+                  <em className="efp-phone" style={{ fontStyle: "normal" }}>
+                    เหลือ / เดือน
+                  </em>{" "}
+                  <b>{money(group.left)}</b>
                 </span>
               </div>
               <div className="efp-scroll">
+                {mobileColumns(
+                  key === "ads" ? "ระยะเวลา" : "ระบบ",
+                  key === "ads" ? "ครั้ง" : "สิทธิ์",
+                  "เหรียญ",
+                  "ต้นทุน ฿",
+                )}
                 <table className="efp-edit">
                   <thead>
                     <tr>
@@ -1048,7 +1111,9 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
                             </td>
                           ),
                         )}
-                        <td data-title="รายได้ก่อน VAT">{fmt(line.income)}</td>
+                        <td data-title="รายได้ก่อน VAT" data-short="รายได้">
+                          {fmt(line.income)}
+                        </td>
                         <td data-title="ส่วนเหลือ">{fmt(line.left)}</td>
                       </tr>
                     ))}
