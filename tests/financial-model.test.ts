@@ -65,3 +65,46 @@ test("monthly and annual subscriptions keep independent counts, prices and cash 
   close(changed.rows[0].monthSales, 0);
   close(changed.rows[0].yearSales, 129500 / 1.07);
 });
+
+test("App Shop and ads use edited coin prices once per sale and include fees, costs and VAT", () => {
+  const m = scenario(
+    {
+      plans: [],
+      addons: [],
+      coinPacks: [
+        { coins: 100, price: 900 },
+        { coins: 50, price: 500 },
+      ],
+      shop: {
+        items: [
+          { name: "A", price: 100, kind: "system", active: true },
+          { name: "B", price: 50, kind: "system", active: false },
+          { name: "C", price: 50, kind: "theme", active: true },
+        ],
+        adPackages: [{ name: "Ads", days: 3, coins: 10 }],
+      },
+    },
+    "empty",
+  );
+  assert.equal(m.systems.length, 1);
+  assert.equal(m.coinRate, 9);
+  Object.assign(m.systems[0], { qty: 2, cost: 100 });
+  Object.assign(m.ads[0], { qty: 3, cost: 10 });
+  const r = forecast(m);
+  close(r.systems.income, 1800);
+  close(r.ads.income, 270);
+  close(r.revenue, 2070);
+  close(r.paid, 0);
+  close(r.profit, 2070 * 0.97 - 230 - 100000);
+  close(r.yearProfit, r.profit * 12);
+  close(r.cash[11].balance, r.yearProfit - r.initial);
+  close(r.cash[0].payable, 2070 * 0.07);
+  m.inclusive = true;
+  m.coinRate = 10.7;
+  m.plans[0].m = 1;
+  const v = forecast(m);
+  close(v.ads.income, 300);
+  close(v.systems.income, 2000);
+  close(v.volume(1), v.profit);
+  close(v.cash[0].flow, v.profit);
+});

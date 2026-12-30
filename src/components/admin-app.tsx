@@ -21,7 +21,13 @@ import type { CompanyFull } from "@/lib/admin-company";
 import type { AdminCompany, AdminGrant, AdminUser, FeedItem, GrantKind, Overview, Via } from "@/lib/admin-console";
 
 import { Financial } from "./admin-financial";
-const loadPrices = async () => (await api("/admin/settings")).catalog;
+const loadPrices = async () => {
+  const [settings, shop] = await Promise.all([
+    api("/admin/settings").catch(() => null),
+    api("/admin/shop").catch(() => null),
+  ]);
+  return { ...settings?.catalog, shop };
+};
 
 type Section = "calculator" | "home" | "companies" | "packages" | "finance" | "support" | "promos" | "announcements" | "line" | "ai" | "health" | "security" | "shop" | "ads" | "settings";
 type Item = { key: Section; label: string; icon: LucideIcon; c: [string, string]; soon?: string };

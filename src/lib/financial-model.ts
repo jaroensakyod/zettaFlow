@@ -1,6 +1,11 @@
 import { plans, addons, VAT, overageRates } from "./billing";
 
 export type PriceList = {
+  coinPacks?: { coins: number; price: number }[];
+  shop?: {
+    items: { kind: string; name: string; price: number; active: boolean }[];
+    adPackages: { name: string; days: number; coins: number }[];
+  } | null;
   plans: { id: string; monthly: number; yearly: number }[];
   addons: { id: string; price: number }[];
 };
@@ -14,10 +19,41 @@ export function scenario(
   catalog: PriceList = { plans, addons },
   preset = "starter",
 ) {
+  const rates = catalog.coinPacks
+    ?.map((p) => p.price / p.coins)
+    .filter((n) => Number.isFinite(n) && n > 0);
+  const systems = catalog.shop?.items
+    .filter((p) => p.kind === "system" && p.active)
+    .map((p) => ({ name: p.name, coins: p.price })) ?? [
+    { name: "ระบบบริหารคอนโด / ปล่อยเช่า", coins: 1200 },
+    { name: "ระบบบริหารคลินิกความงาม", coins: 1500 },
+    { name: "ระบบบริหารร้านอาหารและคาเฟ่", coins: 900 },
+    { name: "ระบบบริหารคลินิกการแพทย์", coins: 1800 },
+    { name: "ระบบอสังหาริมทรัพย์ (โครงการ)", coins: 2000 },
+  ];
+  const ads = catalog.shop?.adPackages.map((p) => ({
+    name: p.name.includes(p.days + " วัน")
+      ? p.name
+      : p.name + " · " + p.days + " วัน",
+    coins: p.coins,
+  })) ?? [
+    { name: "3 วัน", coins: 30 },
+    { name: "7 วัน", coins: 60 },
+    { name: "30 วัน", coins: 200 },
+  ];
+  const blank = ({ name, coins }: { name: string; coins: number }) => ({
+    name,
+    coins,
+    qty: 0,
+    cost: 0,
+  });
   const mix = preset === "mix";
   return {
+    coinRate: rates?.length ? Math.round(Math.min(...rates) * 100) / 100 : 8,
+    systems: systems.map(blank),
+    ads: ads.map(blank),
     plans: plans.map((p, i) => {
-      const price = catalog.plans.find((v) => v.id === p.id) ?? p;
+      const price = catalog.plans?.find((v) => v.id === p.id) ?? p;
       return {
         name: p.name,
         price: price.monthly,
@@ -32,7 +68,7 @@ export function scenario(
     extras: [
       ...addons.map((a, i) => ({
         name: a.name,
-        price: catalog.addons.find((v) => v.id === a.id)?.price ?? a.price,
+        price: catalog.addons?.find((v) => v.id === a.id)?.price ?? a.price,
         cost: [120, 150, 20, 300, 1200, 900][i],
         qty: 0,
       })),
@@ -85,11 +121,29 @@ export function forecast(s: Model) {
     direct = sum(rows.map((r) => r.direct));
   const extra = net(sum(s.extras.map((a) => a.price * a.qty))),
     extraCost = sum(s.extras.map((a) => a.cost * a.qty));
-  const revenue = subscriptions + extra,
+  // Count redemptions as modeled sales, never also count coin top-ups.
+  const sales = (items: Model["systems"]) => {
+    const lines = items.map((item) => {
+      const income = net(item.qty * item.coins * s.coinRate);
+      const expense = item.qty * item.cost;
+      return { ...item, income, expense, left: income * (1 - fee) - expense };
+    });
+    return {
+      lines,
+      income: sum(lines.map((l) => l.income)),
+      cost: sum(lines.map((l) => l.expense)),
+      left: sum(lines.map((l) => l.left)),
+    };
+  };
+  const systems = sales(s.systems),
+    ads = sales(s.ads);
+  const otherSales = extra + systems.income + ads.income,
+    otherCosts = extraCost + systems.cost + ads.cost;
+  const revenue = subscriptions + otherSales,
     fixed = sum(s.fixed) + s.free * s.freeCost,
     initial = sum(s.initial);
   const fees = revenue * fee,
-    cost = fixed + direct + extraCost + fees,
+    cost = fixed + direct + otherCosts + fees,
     profit = revenue - cost;
   const setup = net(s.installs * s.setup),
     setupExpense = s.installs * s.setupCost + setup * fee,
@@ -97,7 +151,7 @@ export function forecast(s: Model) {
   const yearProfit = profit * 12 + setup - setupExpense,
     yearRevenue = revenue * 12 + setup;
   const contribution = paid ? (subscriptions * (1 - fee) - direct) / paid : 0,
-    burden = fixed - extra * (1 - fee) + extraCost;
+    burden = fixed - otherSales * (1 - fee) + otherCosts;
   const needed = (target: number) =>
     burden + target <= 0
       ? 0
@@ -106,7 +160,7 @@ export function forecast(s: Model) {
         : null;
   const volume = (n: number) => n * contribution - burden;
   const monthSales = sum(rows.map((r) => r.monthSales)),
-    monthly = monthSales + extra,
+    monthly = monthSales + otherSales,
     annual = sum(rows.map((r) => r.yearSales));
   // All annual contracts start in month 1. Costs are net of deductible input VAT.
   let balance = -initial,
@@ -119,7 +173,7 @@ export function forecast(s: Model) {
     const expense =
       fixed +
       direct +
-      extraCost +
+      otherCosts +
       receipts * fee +
       (i === 0 ? s.installs * s.setupCost : 0);
     const payable = Math.max(0, due);
@@ -137,6 +191,9 @@ export function forecast(s: Model) {
     direct,
     extra,
     extraCost,
+    systems,
+    ads,
+    otherCosts,
     revenue,
     fixed,
     fees,

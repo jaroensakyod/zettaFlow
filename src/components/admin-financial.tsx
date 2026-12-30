@@ -79,12 +79,25 @@ const expenseNames = (initial: boolean) =>
   initial
     ? ["พัฒนาระบบ", "ออกแบบและทดสอบ", "อุปกรณ์", "เอกสารและสัญญา", "เปิดตัว"]
     : ["ทีมพัฒนา", "ทีมขาย", "คลาวด์กลาง", "การตลาด", "บัญชีและสำนักงาน", "ซอฟต์แวร์"];
+const channels = [
+  {
+    key: "systems",
+    number: "05",
+    title: "ขายระบบ App Shop",
+    unit: "สิทธิ์",
+    tone: "#12698c",
+  },
+  { key: "ads", number: "06", title: "ขายโฆษณา", unit: "แพ็ก", tone: "#a4470c" },
+] as const;
 function report(canvas: HTMLCanvasElement, s: Model, compare: number[]) {
   const r = forecast(s),
     c = canvas.getContext("2d")!;
   canvas.width = 2400;
   // The report includes one additional 30px row per add-on at double resolution.
-  canvas.height = 3700 + 60 * s.extras.length;
+  canvas.height =
+    3700 +
+    60 * s.extras.length +
+    channels.reduce((h, { key }) => h + 224 + 60 * s[key].length, 0);
   c.scale(2, 2);
   const g = c.createLinearGradient(0, 0, 1200, 760);
   g.addColorStop(0, "#20164b");
@@ -323,11 +336,44 @@ function report(canvas: HTMLCanvasElement, s: Model, compare: number[]) {
       ],
     ],
   );
+  for (const { key, title, number, unit, tone } of channels) {
+    const group = r[key];
+    table(
+      number +
+        "   " +
+        title +
+        " ต่อเดือน   •   " +
+        fmt(s.coinRate) +
+        " บาท/เหรียญ   •   รายได้ต่อปี " +
+        money(group.income * 12),
+      tone,
+      [
+        "รายการ",
+        unit + " / เดือน",
+        "เหรียญ / " + unit,
+        "ต้นทุนบาท / " + unit,
+        "รายได้ก่อน VAT",
+        "หลังหักต้นทุนและค่ารับเงิน",
+      ],
+      [272, 108, 121, 149, 172, 274],
+      [
+        ...group.lines.map((l) => [
+          l.name,
+          String(l.qty),
+          fmt(l.coins),
+          fmt(l.cost),
+          fmt(l.income),
+          fmt(l.left),
+        ]),
+        ["รวมต่อเดือน", "", "", "", fmt(group.income), fmt(group.left)],
+      ],
+    );
+  }
   const needed = (n: number) =>
     r.needed(n) == null ? "—" : r.needed(n) + " บริษัท";
   panels([
     [
-      "05   VAT และค่ารับเงิน",
+      "07   VAT และค่ารับเงิน",
       "#9d3368",
       [
         ["ราคาที่กรอก", s.inclusive ? "รวม VAT" : "ยังไม่รวม VAT"],
@@ -410,7 +456,11 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
       .then((c) => {
         if (live) {
           update(scenario(c, "empty"));
-          msg("อ้างอิงราคาในหลังบ้านก่อนปรับ");
+          msg(
+            !c.plans || !c.addons || !c.shop
+              ? "โหลดราคาได้บางส่วนหรือไม่ได้ ใช้ราคาเริ่มต้นสำหรับข้อมูลที่ขาด"
+              : "อ้างอิงราคาในหลังบ้านก่อนปรับ",
+          );
         }
       })
       .catch(() => {
@@ -431,6 +481,7 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
     title: string,
     k:
       | "free"
+      | "coinRate"
       | "freeCost"
       | "fee"
       | "vat"
@@ -759,9 +810,86 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
           </table>
         </div>
       </section>
+      {channels.map(({ key, title, number, unit }) => {
+        const group = r[key];
+        const labels = [
+          unit + " / เดือน",
+          "เหรียญ / " + unit,
+          "ต้นทุนบาท / " + unit,
+        ];
+        return (
+          <section key={key} className={"efp-sheet " + key}>
+            <h3>
+              <i>{number}</i>
+              {title}
+            </h3>
+            {key === "systems" ? (
+              <div className="efp-rate">
+                {field("บาทต่อเหรียญ", "coinRate")}
+                <small>
+                  ใช้ร่วมกับโฆษณา · เริ่มจากราคาต่อเหรียญต่ำสุดของแพ็กเติมเงิน
+                  ปรับตามยอดขายเฉลี่ยได้
+                  <br />
+                  กรอกจำนวนที่ขายต่อเดือนและต้นทุนต่อหน่วย ระบบไม่นับยอดเติมเหรียญซ้ำ
+                </small>
+              </div>
+            ) : (
+              <small>
+                กรอกจำนวนแพ็กที่ขายต่อเดือน นับแต่ละแพ็กครั้งเดียวแม้แสดงหลายตำแหน่ง · ใช้อัตรา{" "}
+                {fmt(s.coinRate)} บาทต่อเหรียญจากข้อ 05
+              </small>
+            )}
+            <div className="efp-sales" aria-live="polite">
+              <span>
+                รายได้ต่อเดือน <b>{money(group.income)}</b>
+              </span>
+              <span>
+                รายได้ต่อปี <b>{money(group.income * 12)}</b>
+              </span>
+              <span>
+                เหลือหลังหักต้นทุนและค่ารับเงิน / เดือน <b>{money(group.left)}</b>
+              </span>
+            </div>
+            <div className="efp-scroll">
+              <table className="efp-edit">
+                <thead>
+                  <tr>
+                    {["รายการ", ...labels, "รายได้ก่อน VAT", "ส่วนเหลือ"].map(
+                      (h) => (
+                        <th key={h}>{h}</th>
+                      ),
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {group.lines.map((line, i) => (
+                    <tr key={i}>
+                      <th scope="row">{line.name}</th>
+                      {(["qty", "coins", "cost"] as const).map((k, j) => (
+                        <td key={k}>
+                          <Field
+                            title={labels[j]}
+                            context={line.name}
+                            count={k === "qty"}
+                            value={line[k]}
+                            set={(n) => change((a) => (a[key][i][k] = n))}
+                          />
+                        </td>
+                      ))}
+                      <td data-title="รายได้ก่อน VAT">{fmt(line.income)}</td>
+                      <td data-title="ส่วนเหลือ">{fmt(line.left)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!group.lines.length && <small>ไม่มีรายการเปิดขาย</small>}
+            </div>
+          </section>
+        );
+      })}
       <section className="efp-sheet tax">
         <h3>
-          <i>05</i>VAT และค่ารับเงิน
+          <i>07</i>VAT และค่ารับเงิน
         </h3>{" "}
         <div className="efp-nav">
           {["ราคายังไม่รวม VAT", "ราคาที่รวม VAT แล้ว"].map((t, i) => (
@@ -790,10 +918,14 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
         <section>
           <h3>สรุปต่อเดือน</h3>
           {pairs([
+            ["แพ็กเกจเฉลี่ย", r.subscriptions],
+            ["ส่วนเสริม", r.extra],
+            ["ขายระบบ", r.systems.income],
+            ["โฆษณา", r.ads.income],
             ["ยอดขายรวม VAT เฉลี่ย", r.revenue + r.vat],
             ["หักภาษีขายเฉลี่ย", r.vat],
             ["รายได้ไม่รวม VAT", r.revenue],
-            ["ต้นทุนตรงและส่วนเสริม", r.direct + r.extraCost],
+            ["ต้นทุนตรงทุกช่องทาง", r.direct + r.otherCosts],
             ["ค่ารับชำระ", r.fees],
             ["ค่าใช้จ่ายประจำรวมบัญชีฟรี", r.fixed],
             ["กำไรเดือนปกติ", r.profit],
@@ -835,7 +967,9 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
             กำไรสะสมครอบเงินลงทุน
             <b>{r.payback == null ? "ยังไม่คืนทุน" : r.payback + " เดือน"}</b>
           </div>
-          <small>คงสัดส่วนแพ็กเกจ ค่าใช้จ่าย บัญชีฟรี และยอดขายเสริมเท่าเดิม</small>
+          <small>
+            คงสัดส่วนแพ็กเกจ ค่าใช้จ่าย บัญชีฟรี และยอดขายเสริม ระบบ และโฆษณาเท่าเดิม
+          </small>
           {r.paid > 0 &&
             compare.map((n, i) => (
               <div className="efp-line" key={i}>

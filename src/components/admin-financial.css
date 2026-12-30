@@ -719,3 +719,56 @@
     flex: none;
   }
 }
+.efp-sheet.systems {
+  --tone: #12698c;
+  --light: #e5f6fc;
+}
+.efp-sheet.ads {
+  --tone: #a4470c;
+  --light: #fff1e3;
+}
+.efp-sales,
+.efp-rate {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.efp-sales {
+  margin: 14px 0;
+  gap: 6px;
+}
+.efp-sales span {
+  background: var(--light);
+  color: var(--tone);
+  flex: 1 1 200px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.efp-sales b {
+  display: block;
+  font-size: 18px;
+}
+.efp-rate label {
+  width: 145px;
+}
+.efp-rate input {
+  background: var(--light);
+}
+.efp :is(.systems, .ads) tbody th {
+  white-space: normal;
+  min-width: 140px;
+}
+@media (max-width: 760px) {
+  .efp-sales span {
+    flex-basis: 40%;
+    padding: 8px;
+  }
+  .efp-sales b {
+    font-size: 15px;
+  }
+  .efp-sales span:last-child {
+    flex-basis: 100%;
+  }
+}
