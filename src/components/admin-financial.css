@@ -715,18 +715,38 @@
   .efp-placement-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+  .efp .efp-ads {
+    --tone: #ad3741;
+  }
+  .efp #efp-08 {
+    --tone: #176444;
+  }
+  .efp #efp-09 {
+    --tone: #4945ac;
+  }
+  .efp .efp-content > [id] {
+    --light: color-mix(in srgb, var(--tone) 13%, white);
+    --edge: color-mix(in srgb, var(--tone) 28%, white);
+    background: linear-gradient(
+      110deg,
+      var(--light),
+      color-mix(in srgb, var(--tone) 6%, white)
+    );
+    border: 1px solid var(--edge);
+    border-radius: 12px;
+    box-shadow: inset 0 1px 0 #ffffffa6;
+  }
   .efp #efp-01 {
-    background: none;
-    border: none;
-    box-shadow: none;
-    padding: 0;
+    padding: 5px 4px;
   }
   .efp #efp-01 h3 {
     font-size: 14px;
     margin-bottom: 5px;
   }
   .efp #efp-01 h3 i {
-    display: none;
+    width: 25px;
+    height: 25px;
+    font-size: 12px;
   }
   .efp-caption {
     float: right;
@@ -821,9 +841,6 @@
   }
   .efp .efp-content > :has(> .efp-summary) {
     padding: 5px 8px;
-    border: 1px solid #e5e6f3;
-    border-radius: 11px;
-    background: white;
   }
   .efp .efp-content > :has(> .efp-summary[aria-expanded="false"]) {
     padding-block: 0;
@@ -845,7 +862,7 @@
     min-height: 44px;
     background: transparent;
     border: none;
-    color: #252445;
+    color: var(--tone);
     font-size: 13px;
   }
   .efp button.efp-summary small {
@@ -860,8 +877,8 @@
   }
   .efp button.efp-summary i {
     font-style: normal;
-    background: var(--light, #f2efff);
-    color: var(--tone, #5433bf);
+    background: var(--tone);
+    color: white;
     font-size: 12px;
     line-height: 25px;
     text-align: center;
@@ -957,9 +974,16 @@
     display: block;
     white-space: normal;
   }
-  .efp .efp-edit tr {
-    border-bottom: 1px solid #e6e8f1;
-    background: white;
+  .efp .efp-edit tbody tr,
+  .efp .efp-placement-grid[data-matrix="true"] > div {
+    border-bottom: 1px solid color-mix(in srgb, var(--tone) 15%, transparent);
+    background: #ffffff50;
+  }
+  .efp .efp-edit tbody tr:nth-child(even) {
+    background: transparent;
+  }
+  .efp .efp-edit tbody tr:focus-within {
+    background: var(--light);
   }
   .efp .efp-edit tr :is(th, td) {
     border: 0;
@@ -993,12 +1017,12 @@
     :is(.efp-edit, .efp-placement-grid, .efp-rate, .efp-costs)
     input {
     padding: 3px 4px;
-    border: 1px solid #dce1ec;
+    border: 1px solid var(--edge);
     border-radius: 6px;
     font-size: 14px;
     font-weight: 600;
     color: #232841;
-    background: #f8faff;
+    background: white;
     min-height: 31px;
     height: 31px;
     margin: 0;
@@ -1153,9 +1177,8 @@
         0,
         0.7fr
       );
-    background: white;
     border: 0;
-    border-bottom: 1px solid #eeeef4;
+    border-bottom: 1px solid var(--edge);
     border-radius: 0;
   }
   .efp .efp-placement-grid strong {
@@ -1223,6 +1246,10 @@
   }
 }
 @container financial (max-width:339px) {
+  .efp-caption {
+    float: none;
+    margin: -4px 0 4px 32px;
+  }
   .efp-brand i {
     display: none;
   }
