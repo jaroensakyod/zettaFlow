@@ -60,7 +60,7 @@ function Field({
             e.preventDefault();
             const fields = Array.from(
               e.currentTarget.closest(".efp")!.querySelectorAll("input"),
-            );
+            ).filter((field) => field.getClientRects().length > 0);
             const next = fields[fields.indexOf(e.currentTarget) + 1];
             if (next) next.focus();
             else e.currentTarget.blur();
@@ -498,6 +498,37 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
   }, [load]);
   const r = forecast(s);
   const packageCost = r.direct + (r.subscriptions * s.fee) / 100;
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const sections = ["02", "03", "04", "05", "06", "07", "08", "09"];
+  const allOpen = sections.every((id) => expanded.includes(id));
+  function compactRow(
+    id: string,
+    title: string,
+    detail: string,
+    value: number,
+  ) {
+    const open = expanded.includes(id);
+    return (
+      <button
+        className="efp-summary"
+        type="button"
+        aria-expanded={open}
+        onClick={() =>
+          setExpanded((ids) =>
+            open ? ids.filter((i) => i !== id) : [...ids, id],
+          )
+        }
+      >
+        <i>{id}</i>
+        <span>
+          {title}
+          <small>{detail}</small>
+        </span>
+        <strong>{money(value)}</strong>
+        <ChevronDown size={15} />
+      </button>
+    );
+  }
   function change(f: (a: Model) => void) {
     const next = structuredClone(s);
     f(next);
@@ -569,7 +600,7 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
           </div>
         </div>
         <canvas hidden ref={canvas} />
-        <div className="efp-kpi" aria-live="polite">
+        <div className="efp-kpi" data-expanded={allOpen} aria-live="polite">
           <div>
             <span>
               <ArrowUpRight />
@@ -626,8 +657,9 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
                   <div key={k} className={"efp-" + k}>
                     <b>รอบ</b>
                     <span>บริษัท</span>
-                    <span>ราคา / บริษัท</span>
-                    <span>ยอดขาย</span>
+                    <span className="efp-wide">ราคา / บริษัท</span>
+                    <span className="efp-phone">ราคา</span>
+                    <span className="efp-wide">ยอดขาย</span>
                   </div>
                 ))}
               </div>
@@ -640,12 +672,6 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
                       {p.count.toLocaleString("en-US")} บริษัท
                     </small>
                   </div>
-                  <div className="efp-phone efp-keys" aria-hidden="true">
-                    <span>รอบบิล</span>
-                    <span>จำนวนบริษัท</span>
-                    <span>ราคา / บริษัท</span>
-                    <span>ยอดขาย</span>
-                  </div>
                   {(["m", "y"] as const).map((k) => {
                     const monthly = k === "m",
                       priceKey = monthly ? "price" : "annual",
@@ -657,14 +683,6 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
                         role="group"
                         aria-label={p.name + " " + period}
                       >
-                        <b className="efp-mobile-period">
-                          {monthly ? (
-                            <CalendarDays size={15} />
-                          ) : (
-                            <CalendarRange size={15} />
-                          )}
-                          {period}
-                        </b>
                         <Field
                           context={p.name + " " + period}
                           title="จำนวนบริษัท"
@@ -689,14 +707,29 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
                 </div>
               ))}
               <div className="efp-grid-row efp-grid-total" aria-live="polite">
-                <strong>รวมทุกแพ็กเกจ</strong>
+                <strong>
+                  <span className="efp-wide">รวมทุกแพ็กเกจ</span>
+                  <span className="efp-phone">รวม</span>
+                </strong>
                 <div className="efp-month">
-                  <span>รายเดือน · {r.monthCount} บริษัท</span>
-                  <b>{money(r.monthSales)} / เดือน</b>
+                  <span>
+                    <span className="efp-wide">รายเดือน · </span>
+                    {r.monthCount} บริษัท
+                  </span>
+                  <b>
+                    {money(r.monthSales)}
+                    <span className="efp-wide"> / เดือน</span>
+                  </b>
                 </div>
                 <div className="efp-year">
-                  <span>รายปี · {r.yearCount} บริษัท</span>
-                  <b>{money(r.annual)} / ปี</b>
+                  <span>
+                    <span className="efp-wide">รายปี · </span>
+                    {r.yearCount} บริษัท
+                  </span>
+                  <b>
+                    {money(r.annual)}
+                    <span className="efp-wide"> / ปี</span>
+                  </b>
                 </div>
               </div>
             </div>
@@ -705,7 +738,17 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
             ยอดขายก่อน VAT · รายได้เฉลี่ยต่อเดือน = ยอดรายเดือน + ยอดรายปี ÷ 12
           </small>
         </section>
+        <div className="efp-phone efp-overview">
+          <b>สรุปและแก้ไขตัวเลข</b>
+          <button
+            type="button"
+            onClick={() => setExpanded(allOpen ? [] : sections)}
+          >
+            {allOpen ? "ย่อทั้งหมด" : "ขยายทั้งหมด"}
+          </button>
+        </div>
         <section tabIndex={-1} id="efp-02" className="efp-sheet cost">
+          {compactRow("02", "ต้นทุนแพ็กเกจ", "รวมค่ารับเงิน / เดือน", packageCost)}
           <h3>
             <i>02</i>ต้นทุนต่อบริษัท
           </h3>{" "}
@@ -776,6 +819,12 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
           <small>ส่วนเหลือยังไม่หักค่าใช้จ่ายประจำและบัญชีฟรี</small>
         </section>
         <section tabIndex={-1} id="efp-03" className="efp-sheet invest">
+          {compactRow(
+            "03",
+            "ค่าใช้จ่ายประจำ",
+            "ลงทุนครั้งเดียว " + money(r.initial),
+            r.fixed,
+          )}
           <h3>
             <i>03</i>ค่าใช้จ่ายและลงทุน
           </h3>{" "}
@@ -816,6 +865,7 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
           </div>
         </section>
         <section tabIndex={-1} id="efp-04" className="efp-sheet extras">
+          {compactRow("04", "รายได้ส่วนเสริม", "ต่อเดือน · ก่อน VAT", r.extra)}
           <h3>
             <i>04</i>ส่วนเสริมรายเดือน
           </h3>{" "}
@@ -889,6 +939,14 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
               key={key}
               className={"efp-sheet efp-" + key}
             >
+              {compactRow(
+                number,
+                key === "ads" ? "รายได้โฆษณา" : "ขายระบบ App Shop",
+                key === "ads"
+                  ? placementTitle + " · " + r.soldSlots + " ครั้ง/เดือน"
+                  : "รายได้ต่อเดือน · ก่อน VAT",
+                group.income,
+              )}
               <h3>
                 <i>{number}</i>
                 {title}
@@ -1002,6 +1060,12 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
           );
         })}
         <section tabIndex={-1} id="efp-07" className="efp-sheet tax">
+          {compactRow(
+            "07",
+            "ภาษีขายเฉลี่ย",
+            "VAT " + s.vat + "% · ค่ารับเงิน " + s.fee + "%",
+            r.vat,
+          )}
           <h3>
             <i>07</i>VAT และค่ารับเงิน
           </h3>{" "}
@@ -1030,6 +1094,12 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
           </small>
         </section>{" "}
         <div tabIndex={-1} id="efp-08" className="efp-layout">
+          {compactRow(
+            "08",
+            "กำไรปีแรก",
+            "คุ้มทุน " + (r.needed(0) == null ? "—" : r.needed(0) + " บริษัท"),
+            r.yearProfit,
+          )}
           <section>
             <h3>สรุปต่อเดือน</h3>
             {pairs([
@@ -1103,6 +1173,12 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
           </section>
         </div>
         <section tabIndex={-1} id="efp-09">
+          {compactRow(
+            "09",
+            "เงินสดสะสมสิ้นปี",
+            "หลังหักเงินลงทุน · 12 เดือน",
+            r.cash[11].balance,
+          )}
           <h3>เงินสดและ VAT รายเดือน</h3>
           <small>
             รับรายปีล่วงหน้าและส่งมอบงานติดตั้งเดือนแรก · สมมตินำส่ง VAT ในเดือนเดียวกัน
@@ -1184,7 +1260,12 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
             value=""
             onChange={(e) => {
               const target = document.getElementById(e.currentTarget.value);
-              target?.scrollIntoView({ block: "start" });
+              const id = e.currentTarget.value.slice(-2);
+              if (sections.includes(id))
+                setExpanded((ids) => (ids.includes(id) ? ids : [...ids, id]));
+              requestAnimationFrame(() =>
+                target?.scrollIntoView({ block: "start" }),
+              );
               target?.focus({ preventScroll: true });
             }}
           >
