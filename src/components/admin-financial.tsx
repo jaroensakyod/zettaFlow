@@ -546,566 +546,615 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
   if (status === "กำลังอ่านราคา…") return <p>{status}</p>;
   return (
     <div className="efp">
-      <div className="efp-head">
-        <div>
-          <h2>
-            <Calculator /> Financial
-          </h2>
-          <small>
-            แบบจำลองสำหรับผู้บริหาร · {status} · การแก้ไขไม่กระทบราคาขายจริง
-          </small>
+      <div className="efp-content">
+        <div className="efp-head">
+          <div>
+            <h2>
+              <Calculator /> Financial
+            </h2>
+            <small>
+              แบบจำลองสำหรับผู้บริหาร · {status} · การแก้ไขไม่กระทบราคาขายจริง
+            </small>
+          </div>
         </div>
-      </div>
-      <canvas hidden ref={canvas} />
-      <div className="efp-kpi" aria-live="polite">
-        <div>
-          <span>
-            <ArrowUpRight />
-            รายได้เฉลี่ยก่อน VAT
-          </span>
-          <strong>{money(r.revenue)}</strong>รายเดือน {r.monthCount} · รายปี{" "}
-          {r.yearCount} บริษัท
+        <canvas hidden ref={canvas} />
+        <div className="efp-kpi" aria-live="polite">
+          <div>
+            <span>
+              <ArrowUpRight />
+              รายได้เฉลี่ยก่อน VAT
+            </span>
+            <strong>{money(r.revenue)}</strong>รายเดือน {r.monthCount} · รายปี{" "}
+            {r.yearCount} บริษัท
+          </div>
+          <div>
+            <span>ภาษีขายเฉลี่ย {s.vat}%</span>
+            <strong>{money(r.vat)}</strong>รวม VAT {money(r.revenue + r.vat)}
+          </div>
+          <div>
+            <span>
+              <Wallet />
+              ต้นทุนรวมต่อเดือน
+            </span>
+            <strong>{money(r.cost)}</strong>รวมค่ารับชำระ {s.fee}%
+          </div>
+          <div>
+            <span>
+              <ChartNoAxesCombined />
+              {r.profit < 0 ? "ขาดทุน" : "กำไร"}เดือนปกติ
+            </span>
+            <strong>{money(r.profit)}</strong>อัตรากำไร {margin(r.margin)}
+          </div>
         </div>
-        <div>
-          <span>ภาษีขายเฉลี่ย {s.vat}%</span>
-          <strong>{money(r.vat)}</strong>รวม VAT {money(r.revenue + r.vat)}
-        </div>
-        <div>
-          <span>
-            <Wallet />
-            ต้นทุนรวมต่อเดือน
-          </span>
-          <strong>{money(r.cost)}</strong>รวมค่ารับชำระ {s.fee}%
-        </div>
-        <div>
-          <span>
-            <ChartNoAxesCombined />
-            {r.profit < 0 ? "ขาดทุน" : "กำไร"}เดือนปกติ
-          </span>
-          <strong>{money(r.profit)}</strong>อัตรากำไร {margin(r.margin)}
-        </div>
-      </div>
-      <section className="efp-sheet">
-        <h3>
-          <i>01</i>แพ็กเกจและยอดขาย
-        </h3>{" "}
-        <div className="efp-caption">
-          <small>กรอกตัวเลขในช่อง · คำนวณทันทีเมื่อพิมพ์</small>
-          <small>
-            ราคาขาย{s.inclusive ? "รวม" : "ยังไม่รวม"} VAT {s.vat}% · หน่วยบาท
-          </small>
-        </div>
-        <div className="efp-periods">
-          <div className="efp-plan-list">
-            <div className="efp-grid-row efp-grid-top">
-              <strong>แพ็กเกจ</strong>
-              <div className="efp-month">
-                <CalendarDays size={19} /> รายเดือน
-              </div>
-              <div className="efp-year">
-                <CalendarRange size={19} /> รายปี
-              </div>
-            </div>
-            {r.rows.map((p, i) => (
-              <div className="efp-grid-row" key={p.name}>
-                <div className="efp-brand">
-                  <i style={{ background: colors[i] }} />
-                  {p.name}
+        <section tabIndex={-1} id="efp-01" className="efp-sheet">
+          <h3>
+            <i>01</i>แพ็กเกจและยอดขาย
+          </h3>{" "}
+          <div className="efp-caption">
+            <small>
+              ราคาขาย{s.inclusive ? "รวม" : "ยังไม่รวม"} VAT {s.vat}% · หน่วยบาท
+            </small>
+          </div>
+          <div className="efp-periods">
+            <div className="efp-plan-list">
+              <div className="efp-grid-row efp-grid-top">
+                <strong>แพ็กเกจ</strong>
+                <div className="efp-month">
+                  <CalendarDays size={19} /> รายเดือน
                 </div>
-                {(["m", "y"] as const).map((k) => {
-                  const monthly = k === "m",
-                    priceKey = monthly ? "price" : "annual",
-                    period = monthly ? "รายเดือน" : "รายปี";
-                  return (
-                    <div
-                      className={monthly ? "efp-month" : "efp-year"}
-                      key={k}
-                      role="group"
-                      aria-label={p.name + " " + period}
-                    >
-                      <b className="efp-mobile-period">{period}</b>
-                      <Field
-                        context={p.name + " " + period}
-                        title="จำนวนบริษัท"
-                        count
-                        value={p[k]}
-                        set={(v) => change((a) => (a.plans[i][k] = v))}
-                      />
-                      <Field
-                        context={p.name + " " + period}
-                        title={monthly ? "บาท / เดือน" : "บาท / ปี"}
-                        value={p[priceKey]}
-                        set={(v) => change((a) => (a.plans[i][priceKey] = v))}
-                      />
-                      <div className="efp-amount">
-                        <small>ยอด{period}</small>
-                        <strong>
-                          {money(monthly ? p.monthSales : p.yearSales)}
-                        </strong>
+                <div className="efp-year">
+                  <CalendarRange size={19} /> รายปี
+                </div>
+              </div>
+              <div className="efp-grid-row efp-columns" aria-hidden="true">
+                <span />
+                {["month", "year"].map((k) => (
+                  <div key={k} className={"efp-" + k}>
+                    <b>รอบ</b>
+                    <span>บริษัท</span>
+                    <span>ราคา / บริษัท</span>
+                    <span>ยอดขาย</span>
+                  </div>
+                ))}
+              </div>
+              {r.rows.map((p, i) => (
+                <div className="efp-grid-row" key={p.name}>
+                  <div className="efp-brand">
+                    <i style={{ background: colors[i] }} />
+                    {p.name}
+                  </div>
+                  {(["m", "y"] as const).map((k) => {
+                    const monthly = k === "m",
+                      priceKey = monthly ? "price" : "annual",
+                      period = monthly ? "รายเดือน" : "รายปี";
+                    return (
+                      <div
+                        className={monthly ? "efp-month" : "efp-year"}
+                        key={k}
+                        role="group"
+                        aria-label={p.name + " " + period}
+                      >
+                        <b className="efp-mobile-period">{period}</b>
+                        <Field
+                          context={p.name + " " + period}
+                          title="จำนวนบริษัท"
+                          count
+                          value={p[k]}
+                          set={(v) => change((a) => (a.plans[i][k] = v))}
+                        />
+                        <Field
+                          context={p.name + " " + period}
+                          title={monthly ? "บาท / เดือน" : "บาท / ปี"}
+                          value={p[priceKey]}
+                          set={(v) => change((a) => (a.plans[i][priceKey] = v))}
+                        />
+                        <div className="efp-amount">
+                          <strong>
+                            {money(monthly ? p.monthSales : p.yearSales)}
+                          </strong>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-            <div className="efp-grid-row efp-grid-total" aria-live="polite">
-              <strong>รวมทุกแพ็กเกจ</strong>
-              <div className="efp-month">
-                <span>รายเดือน · {r.monthCount} บริษัท</span>
-                <b>{money(r.monthSales)} / เดือน</b>
-              </div>
-              <div className="efp-year">
-                <span>รายปี · {r.yearCount} บริษัท</span>
-                <b>{money(r.annual)} / ปี</b>
+                    );
+                  })}
+                </div>
+              ))}
+              <div className="efp-grid-row efp-grid-total" aria-live="polite">
+                <strong>รวมทุกแพ็กเกจ</strong>
+                <div className="efp-month">
+                  <span>รายเดือน · {r.monthCount} บริษัท</span>
+                  <b>{money(r.monthSales)} / เดือน</b>
+                </div>
+                <div className="efp-year">
+                  <span>รายปี · {r.yearCount} บริษัท</span>
+                  <b>{money(r.annual)} / ปี</b>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-        <small>
-          ยอดขายแยกตามรอบ ไม่รวม VAT · คำนวณกำไรต่อเดือนโดยใช้ยอดรายเดือน + ยอดรายปี ÷
-          12
-        </small>
-      </section>
-      <section className="efp-sheet cost">
-        <h3>
-          <i>02</i>ต้นทุนต่อบริษัท
-        </h3>{" "}
-        <div className="efp-scroll">
-          <table className="efp-edit">
-            <thead>
-              <tr>
-                <th rowSpan={2}>แพ็กเกจ</th>
-                <th rowSpan={2}>บริษัท</th>
-                <th colSpan={3}>ต้นทุนต่อบริษัท / เดือน</th>
-                <th colSpan={3}>เฉลี่ยต่อเดือน · ไม่รวม VAT</th>
-              </tr>
-              <tr>
-                {[
-                  "AI",
-                  "พื้นที่",
-                  "ดูแลเพิ่ม",
-                  "รายได้",
-                  "ต้นทุน + ค่ารับเงิน",
-                  "ส่วนเหลือ",
-                ].map((t) => (
-                  <th key={t}>{t}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {r.rows.map((p, i) => (
-                <tr key={p.name}>
-                  <th scope="row" style={{ color: colors[i] }}>
-                    {p.name}
-                  </th>
-                  <td data-title="บริษัท">{p.count}</td>
-                  {p.costs.map((c, j) => (
-                    <td key={j}>
-                      <Field
-                        context={p.name}
-                        title={["AI", "พื้นที่", "ดูแลเพิ่ม"][j]}
-                        value={c}
-                        set={(v) => change((a) => (a.plans[i].costs[j] = v))}
-                      />
-                    </td>
-                  ))}
-                  <td data-title="รายได้">{fmt(p.revenue)}</td>
-                  <td data-title="ต้นทุน + ค่ารับเงิน">{fmt(p.revenue - p.left)}</td>
-                  <td
-                    data-title="ส่วนเหลือ"
-                    className={p.left < 0 ? "efp-red" : "efp-green"}
-                  >
-                    {fmt(p.left)}
-                  </td>
+          <small>
+            ยอดขายก่อน VAT · รายได้เฉลี่ยต่อเดือน = ยอดรายเดือน + ยอดรายปี ÷ 12
+          </small>
+        </section>
+        <section tabIndex={-1} id="efp-02" className="efp-sheet cost">
+          <h3>
+            <i>02</i>ต้นทุนต่อบริษัท
+          </h3>{" "}
+          <div className="efp-scroll">
+            <table className="efp-edit">
+              <thead>
+                <tr>
+                  <th rowSpan={2}>แพ็กเกจ</th>
+                  <th rowSpan={2}>บริษัท</th>
+                  <th colSpan={3}>ต้นทุนต่อบริษัท / เดือน</th>
+                  <th colSpan={3}>เฉลี่ยต่อเดือน · ไม่รวม VAT</th>
                 </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <th colSpan={5}>รวม {r.paid} บริษัท</th>
-                <td data-title="รายได้">{fmt(r.subscriptions)}</td>
-                <td data-title="ต้นทุน + ค่ารับเงิน">{fmt(packageCost)}</td>
-                <td data-title="ส่วนเหลือ">
-                  {fmt(r.subscriptions - packageCost)}
-                </td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-        <small>ส่วนเหลือยังไม่หักค่าใช้จ่ายประจำและบัญชีฟรี</small>
-      </section>
-      <section className="efp-sheet invest">
-        <h3>
-          <i>03</i>ค่าใช้จ่ายและลงทุน
-        </h3>{" "}
-        <div className="efp-costs">
-          {" "}
-          {(["fixed", "initial"] as const).map((k, i) => (
-            <section key={k}>
-              <h3>
-                {i ? "เงินลงทุนครั้งเดียว" : "ค่าใช้จ่ายประจำและบัญชีฟรี / เดือน"} ·{" "}
-                {money(i ? r.initial : r.fixed)}
-              </h3>
-              <div className="efp-fields">
-                {s[k].map((v, j) => (
-                  <Field
-                    key={j}
-                    title={expenseNames(!!i)[j]}
-                    value={v}
-                    set={(n) => change((a) => (a[k][j] = n))}
-                  />
-                ))}
-                {!i && (
-                  <>
-                    {field("บัญชีฟรี", "free", true)}
-                    {field("ต้นทุนต่อบัญชีฟรี", "freeCost")}
-                  </>
-                )}
-              </div>
-            </section>
-          ))}
-          <section>
-            <h3>งานติดตั้งครั้งเดียว · รายได้ {money(r.setup)}</h3>
-            <div className="efp-fields">
-              {field("จำนวนงานเดือนแรก", "installs", true)}
-              {field("ราคาต่องาน", "setup")}
-              {field("ต้นทุนต่องาน", "setupCost")}
-            </div>
-          </section>
-        </div>
-      </section>
-      <section className="efp-sheet extras">
-        <h3>
-          <i>04</i>ส่วนเสริมรายเดือน
-        </h3>{" "}
-        <div className="efp-scroll">
-          <table className="efp-edit">
-            <thead>
-              <tr>
-                {[
-                  "ส่วนเสริม",
-                  "หน่วย / เดือน",
-                  "ราคา / หน่วย",
-                  "ต้นทุน / หน่วย",
-                  "รายได้",
-                  "เหลือหลังค่ารับเงิน",
-                ].map((h) => (
-                  <th key={h}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {s.extras.map((e, i) => {
-                const income =
-                  (e.qty * e.price) / (s.inclusive ? 1 + s.vat / 100 : 1);
-                return (
-                  <tr key={i}>
-                    <th scope="row">{e.name}</th>
-                    {(["qty", "price", "cost"] as const).map((k, j) => (
-                      <td key={k}>
+                <tr>
+                  {[
+                    "AI",
+                    "พื้นที่",
+                    "ดูแลเพิ่ม",
+                    "รายได้",
+                    "ต้นทุน + ค่ารับเงิน",
+                    "ส่วนเหลือ",
+                  ].map((t) => (
+                    <th key={t}>{t}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {r.rows.map((p, i) => (
+                  <tr key={p.name}>
+                    <th scope="row" style={{ color: colors[i] }}>
+                      {p.name}
+                    </th>
+                    <td data-title="บริษัท">{p.count}</td>
+                    {p.costs.map((c, j) => (
+                      <td key={j}>
                         <Field
-                          context={e.name}
-                          title={
-                            ["หน่วย / เดือน", "ราคา / หน่วย", "ต้นทุน / หน่วย"][j]
-                          }
-                          count={!j}
-                          value={e[k]}
-                          set={(n) => change((a) => (a.extras[i][k] = n))}
+                          context={p.name}
+                          title={["AI", "พื้นที่", "ดูแลเพิ่ม"][j]}
+                          value={c}
+                          set={(v) => change((a) => (a.plans[i].costs[j] = v))}
                         />
                       </td>
                     ))}
-                    <td data-title="รายได้">{fmt(income)}</td>
-                    <td data-title="ส่วนเหลือ">
-                      {fmt(income * (1 - s.fee / 100) - e.qty * e.cost)}
+                    <td data-title="รายได้">{fmt(p.revenue)}</td>
+                    <td data-title="ต้นทุน + ค่ารับเงิน">
+                      {fmt(p.revenue - p.left)}
+                    </td>
+                    <td
+                      data-title="ส่วนเหลือ"
+                      className={p.left < 0 ? "efp-red" : "efp-green"}
+                    >
+                      {fmt(p.left)}
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-            <tfoot>
-              <tr>
-                <th colSpan={4}>รวมเฉพาะที่ขายเพิ่ม</th>
-                <td data-title="รายได้">{fmt(r.extra)}</td>
-                <td data-title="ส่วนเหลือ">
-                  {fmt(r.extra * (1 - s.fee / 100) - r.extraCost)}
-                </td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </section>
-      {channels.map(({ key, title, number, unit }) => {
-        const group = r[key];
-        const labels = [
-          unit + " / เดือน",
-          "เหรียญ / " + unit,
-          "ต้นทุนบาท / " + unit,
-        ];
-        return (
-          <section key={key} className={"efp-sheet efp-" + key}>
-            <h3>
-              <i>{number}</i>
-              {title}
-            </h3>
-            {key === "systems" ? (
-              <div className="efp-rate">
-                {field("บาทต่อเหรียญ", "coinRate")}
-                <small>
-                  ใช้ร่วมกับโฆษณา · เริ่มจากราคาต่อเหรียญต่ำสุดของแพ็กเติมเงิน
-                  ปรับตามยอดขายเฉลี่ยได้
-                  <br />
-                  กรอกจำนวนที่ขายต่อเดือนและต้นทุนต่อหน่วย ระบบไม่นับยอดเติมเหรียญซ้ำ
-                </small>
-              </div>
-            ) : (
-              <small>
-                กรอกจำนวนครั้งที่ขายต่อเดือนแยกตามตำแหน่ง ถ้าโฆษณาเดียวลง 2 จุด ให้กรอกจุดละ
-                1 ครั้ง · ใช้อัตรา {fmt(s.coinRate)} บาทต่อเหรียญจากข้อ 05
-              </small>
-            )}
-            {key === "ads" && (
-              <div className="efp-placements">
-                <div className="efp-placement-title">
-                  <strong>{placementTitle}</strong>
-                  <b>ขายรวม {r.soldSlots.toLocaleString("en-US")} ครั้ง / เดือน</b>
-                </div>
-                <div className="efp-placement-grid">
-                  {r.placements.map(({ slot, qty }, index) => (
-                    <div key={slot}>
-                      <strong>
-                        <i>{index + 1}</i>
-                        {slotNames[slot]}
-                      </strong>
-                      {s.ads.map((a, i) => (
-                        <Field
-                          key={i}
-                          title={a.name}
-                          context={slotNames[slot]}
-                          count
-                          value={a.placements[slot]}
-                          set={(n) =>
-                            change((d) => (d.ads[i].placements[slot] = n))
-                          }
-                        />
-                      ))}
-                      <b>รวม {qty.toLocaleString("en-US")} ครั้ง / เดือน</b>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            <div className="efp-sales" aria-live="polite">
-              <span>
-                รายได้ต่อเดือน <b>{money(group.income)}</b>
-              </span>
-              <span>
-                รายได้ต่อปี <b>{money(group.income * 12)}</b>
-              </span>
-              <span>
-                เหลือหลังหักต้นทุนและค่ารับเงิน / เดือน <b>{money(group.left)}</b>
-              </span>
-            </div>
-            <div className="efp-scroll">
-              <table className="efp-edit">
-                <thead>
-                  <tr>
-                    {["รายการ", ...labels, "รายได้ก่อน VAT", "ส่วนเหลือ"].map(
-                      (h) => (
-                        <th key={h}>{h}</th>
-                      ),
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {group.lines.map((line, i) => (
-                    <tr key={i}>
-                      <th scope="row">{line.name}</th>
-                      {(["qty", "coins", "cost"] as const).map((k, j) =>
-                        key === "ads" && k === "qty" ? (
-                          <td key={k} data-title="ครั้ง / เดือน">
-                            {line.qty.toLocaleString("en-US")}
-                          </td>
-                        ) : (
-                          <td key={k}>
-                            <Field
-                              title={labels[j]}
-                              context={line.name}
-                              count={k === "qty"}
-                              value={line[k]}
-                              set={(n) =>
-                                change((a) => {
-                                  if (k === "qty") a.systems[i].qty = n;
-                                  else a[key][i][k] = n;
-                                })
-                              }
-                            />
-                          </td>
-                        ),
-                      )}
-                      <td data-title="รายได้ก่อน VAT">{fmt(line.income)}</td>
-                      <td data-title="ส่วนเหลือ">{fmt(line.left)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {!group.lines.length && <small>ไม่มีรายการเปิดขาย</small>}
-            </div>
-          </section>
-        );
-      })}
-      <section className="efp-sheet tax">
-        <h3>
-          <i>07</i>VAT และค่ารับเงิน
-        </h3>{" "}
-        <div className="efp-nav">
-          {["ราคายังไม่รวม VAT", "ราคาที่รวม VAT แล้ว"].map((t, i) => (
-            <button
-              key={t}
-              aria-pressed={s.inclusive === !!i}
-              onClick={() => change((a) => (a.inclusive = !!i))}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-        <small>
-          เปลี่ยนวิธีอ่านราคาทุกช่องโดยคงตัวเลขเดิม · ค่ารับชำระคิดจากยอดก่อน VAT
-        </small>
-        <div className="efp-fields">
-          {field("VAT (%)", "vat")}
-          {field("ค่ารับเงิน (%)", "fee")}
-          {field("ภาษีซื้อหักได้ / เดือน", "inputVAT")}
-        </div>
-        <small>
-          กรอกต้นทุนไม่รวมภาษีซื้อที่หักได้ ระบุภาษีซื้อแยกตามใบกำกับ ให้เครดิตส่วนเกินยกไปเดือนถัดไป
-        </small>
-      </section>{" "}
-      <div className="efp-layout">
-        <section>
-          <h3>สรุปต่อเดือน</h3>
-          {pairs([
-            ["แพ็กเกจเฉลี่ย", r.subscriptions],
-            ["ส่วนเสริม", r.extra],
-            ["ขายระบบ", r.systems.income],
-            ["โฆษณา", r.ads.income],
-            ["ยอดขายรวม VAT เฉลี่ย", r.revenue + r.vat],
-            ["หักภาษีขายเฉลี่ย", r.vat],
-            ["รายได้ไม่รวม VAT", r.revenue],
-            ["ต้นทุนตรงทุกช่องทาง", r.direct + r.otherCosts],
-            ["ค่ารับชำระ", r.fees],
-            ["ค่าใช้จ่ายประจำรวมบัญชีฟรี", r.fixed],
-            ["กำไรเดือนปกติ", r.profit],
-          ])}
-          <small>
-            เฉลี่ยค่ารายปี 12 เดือน · ภาษีขายแยกออกครั้งเดียว ภาษีที่ต้องนำส่งดูตามเดือนรับเงินจริง
-          </small>
-        </section>
-        <section>
-          <h3>ปีแรกและเงินสด</h3>
-          {pairs([
-            ["กำไรเดือนแรกรวมติดตั้ง", r.first],
-            ["รายได้ปีแรก", r.yearRevenue],
-            ["ต้นทุนปีแรก", r.yearRevenue - r.yearProfit],
-            ["กำไรปีแรก", r.yearProfit],
-            ["เงินลงทุนก่อนเปิดบริการ", r.initial],
-            ["เงินสดสะสมสิ้นปี", r.cash[11].balance],
-          ])}
-          <small>
-            กำไรก่อนดอกเบี้ย ภาษีเงินได้ ค่าเสื่อมและค่าตัดจำหน่าย •
-            สมมติไม่มีหนี้สูญและไม่มีการเปลี่ยนสมาชิก
-          </small>
-        </section>
-        <section>
-          <h3>จุดคุ้มทุนโดยประมาณ</h3>
-          {field("กำไรเป้าหมาย / เดือน", "target")}
-          {[
-            [0, "คุ้มค่าใช้จ่าย"],
-            [s.target, "ถึงเป้ากำไร"],
-          ].map(([v, t]) => (
-            <div className="efp-line" key={t}>
-              <span>{t}</span>
-              <b>
-                {r.needed(+v) == null ? "คำนวณไม่ได้" : r.needed(+v) + " บริษัท"}
-              </b>
-            </div>
-          ))}
-          <div className="efp-line">
-            กำไรสะสมครอบเงินลงทุน
-            <b>{r.payback == null ? "ยังไม่คืนทุน" : r.payback + " เดือน"}</b>
-          </div>
-          <small>
-            คงสัดส่วนแพ็กเกจ ค่าใช้จ่าย บัญชีฟรี และยอดขายเสริม ระบบ และโฆษณาเท่าเดิม
-          </small>
-          {r.paid > 0 &&
-            compare.map((n, i) => (
-              <div className="efp-line" key={i}>
-                <Field
-                  count
-                  title="เทียบจำนวนบริษัท"
-                  value={n}
-                  set={(v) =>
-                    setCompare(compare.map((old, j) => (i === j ? v : old)))
-                  }
-                />
-                <b>{money(r.volume(n))} / เดือน</b>
-              </div>
-            ))}
-        </section>
-      </div>
-      <section>
-        <h3>เงินสดและ VAT รายเดือน</h3>
-        <small>
-          รับรายปีล่วงหน้าและส่งมอบงานติดตั้งเดือนแรก · สมมตินำส่ง VAT ในเดือนเดียวกัน
-          ยอดสะสมเริ่มจากหักเงินลงทุน {money(r.initial)}
-        </small>
-        <div className="efp-scroll">
-          <table>
-            <thead>
-              <tr>
-                {[
-                  "เดือน",
-                  "เก็บรวม VAT",
-                  "ภาษีขาย",
-                  "ภาษีซื้อ",
-                  "นำส่ง",
-                  "เครดิตยกไป",
-                  "จ่ายก่อน VAT",
-                  "สุทธิ",
-                  "สะสม",
-                ].map((h) => (
-                  <th key={h}>{h}</th>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
-              {r.cash.map((m, i) => (
-                <tr key={i}>
-                  <td>{i + 1}</td>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th colSpan={5}>รวม {r.paid} บริษัท</th>
+                  <td data-title="รายได้">{fmt(r.subscriptions)}</td>
+                  <td data-title="ต้นทุน + ค่ารับเงิน">{fmt(packageCost)}</td>
+                  <td data-title="ส่วนเหลือ">
+                    {fmt(r.subscriptions - packageCost)}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <small>ส่วนเหลือยังไม่หักค่าใช้จ่ายประจำและบัญชีฟรี</small>
+        </section>
+        <section tabIndex={-1} id="efp-03" className="efp-sheet invest">
+          <h3>
+            <i>03</i>ค่าใช้จ่ายและลงทุน
+          </h3>{" "}
+          <div className="efp-costs">
+            {" "}
+            {(["fixed", "initial"] as const).map((k, i) => (
+              <section key={k}>
+                <h3>
+                  {i ? "เงินลงทุนครั้งเดียว" : "ค่าใช้จ่ายประจำและบัญชีฟรี / เดือน"} ·{" "}
+                  {money(i ? r.initial : r.fixed)}
+                </h3>
+                <div className="efp-fields">
+                  {s[k].map((v, j) => (
+                    <Field
+                      key={j}
+                      title={expenseNames(!!i)[j]}
+                      value={v}
+                      set={(n) => change((a) => (a[k][j] = n))}
+                    />
+                  ))}
+                  {!i && (
+                    <>
+                      {field("บัญชีฟรี", "free", true)}
+                      {field("ต้นทุนต่อบัญชีฟรี", "freeCost")}
+                    </>
+                  )}
+                </div>
+              </section>
+            ))}
+            <section>
+              <h3>งานติดตั้งครั้งเดียว · รายได้ {money(r.setup)}</h3>
+              <div className="efp-fields">
+                {field("จำนวนงานเดือนแรก", "installs", true)}
+                {field("ราคาต่องาน", "setup")}
+                {field("ต้นทุนต่องาน", "setupCost")}
+              </div>
+            </section>
+          </div>
+        </section>
+        <section tabIndex={-1} id="efp-04" className="efp-sheet extras">
+          <h3>
+            <i>04</i>ส่วนเสริมรายเดือน
+          </h3>{" "}
+          <div className="efp-scroll">
+            <table className="efp-edit">
+              <thead>
+                <tr>
                   {[
-                    m.receipts + m.output,
-                    m.output,
-                    s.inputVAT,
-                    m.payable,
-                    m.credit,
-                    m.expense,
-                    m.flow,
-                    m.balance,
-                  ].map((v, j) => (
-                    <td key={j}>{fmt(v)}</td>
+                    "ส่วนเสริม",
+                    "หน่วย / เดือน",
+                    "ราคา / หน่วย",
+                    "ต้นทุน / หน่วย",
+                    "รายได้",
+                    "เหลือหลังค่ารับเงิน",
+                  ].map((h) => (
+                    <th key={h}>{h}</th>
                   ))}
                 </tr>
+              </thead>
+              <tbody>
+                {s.extras.map((e, i) => {
+                  const income =
+                    (e.qty * e.price) / (s.inclusive ? 1 + s.vat / 100 : 1);
+                  return (
+                    <tr key={i}>
+                      <th scope="row">{e.name}</th>
+                      {(["qty", "price", "cost"] as const).map((k, j) => (
+                        <td key={k}>
+                          <Field
+                            context={e.name}
+                            title={
+                              ["หน่วย / เดือน", "ราคา / หน่วย", "ต้นทุน / หน่วย"][j]
+                            }
+                            count={!j}
+                            value={e[k]}
+                            set={(n) => change((a) => (a.extras[i][k] = n))}
+                          />
+                        </td>
+                      ))}
+                      <td data-title="รายได้">{fmt(income)}</td>
+                      <td data-title="ส่วนเหลือ">
+                        {fmt(income * (1 - s.fee / 100) - e.qty * e.cost)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th colSpan={4}>รวมเฉพาะที่ขายเพิ่ม</th>
+                  <td data-title="รายได้">{fmt(r.extra)}</td>
+                  <td data-title="ส่วนเหลือ">
+                    {fmt(r.extra * (1 - s.fee / 100) - r.extraCost)}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+        {channels.map(({ key, title, number, unit }) => {
+          const group = r[key];
+          const labels = [
+            unit + " / เดือน",
+            "เหรียญ / " + unit,
+            "ต้นทุนบาท / " + unit,
+          ];
+          return (
+            <section
+              tabIndex={-1}
+              id={"efp-" + number}
+              key={key}
+              className={"efp-sheet efp-" + key}
+            >
+              <h3>
+                <i>{number}</i>
+                {title}
+              </h3>
+              {key === "systems" ? (
+                <div className="efp-rate">
+                  {field("บาทต่อเหรียญ", "coinRate")}
+                  <small>
+                    ใช้ร่วมกับโฆษณา · เริ่มจากราคาต่อเหรียญต่ำสุดของแพ็กเติมเงิน
+                    ปรับตามยอดขายเฉลี่ยได้
+                    <br />
+                    กรอกจำนวนที่ขายต่อเดือนและต้นทุนต่อหน่วย ระบบไม่นับยอดเติมเหรียญซ้ำ
+                  </small>
+                </div>
+              ) : (
+                <small>
+                  กรอกจำนวนครั้งที่ขายต่อเดือนแยกตามตำแหน่ง ถ้าโฆษณาเดียวลง 2 จุด
+                  ให้กรอกจุดละ 1 ครั้ง · ใช้อัตรา {fmt(s.coinRate)} บาทต่อเหรียญจากข้อ 05
+                </small>
+              )}
+              {key === "ads" && (
+                <div className="efp-placements">
+                  <div className="efp-placement-title">
+                    <strong>{placementTitle}</strong>
+                    <b>
+                      ขายรวม {r.soldSlots.toLocaleString("en-US")} ครั้ง / เดือน
+                    </b>
+                  </div>
+                  <div className="efp-placement-grid">
+                    {r.placements.map(({ slot, qty }, index) => (
+                      <div key={slot}>
+                        <strong>
+                          <i>{index + 1}</i>
+                          {slotNames[slot]}
+                        </strong>
+                        {s.ads.map((a, i) => (
+                          <Field
+                            key={i}
+                            title={a.name}
+                            context={slotNames[slot]}
+                            count
+                            value={a.placements[slot]}
+                            set={(n) =>
+                              change((d) => (d.ads[i].placements[slot] = n))
+                            }
+                          />
+                        ))}
+                        <b>รวม {qty.toLocaleString("en-US")} ครั้ง / เดือน</b>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className="efp-sales" aria-live="polite">
+                <span>
+                  รายได้ต่อเดือน <b>{money(group.income)}</b>
+                </span>
+                <span>
+                  รายได้ต่อปี <b>{money(group.income * 12)}</b>
+                </span>
+                <span>
+                  เหลือหลังหักต้นทุนและค่ารับเงิน / เดือน <b>{money(group.left)}</b>
+                </span>
+              </div>
+              <div className="efp-scroll">
+                <table className="efp-edit">
+                  <thead>
+                    <tr>
+                      {["รายการ", ...labels, "รายได้ก่อน VAT", "ส่วนเหลือ"].map(
+                        (h) => (
+                          <th key={h}>{h}</th>
+                        ),
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {group.lines.map((line, i) => (
+                      <tr key={i}>
+                        <th scope="row">{line.name}</th>
+                        {(["qty", "coins", "cost"] as const).map((k, j) =>
+                          key === "ads" && k === "qty" ? (
+                            <td key={k} data-title="ครั้ง / เดือน">
+                              {line.qty.toLocaleString("en-US")}
+                            </td>
+                          ) : (
+                            <td key={k}>
+                              <Field
+                                title={labels[j]}
+                                context={line.name}
+                                count={k === "qty"}
+                                value={line[k]}
+                                set={(n) =>
+                                  change((a) => {
+                                    if (k === "qty") a.systems[i].qty = n;
+                                    else a[key][i][k] = n;
+                                  })
+                                }
+                              />
+                            </td>
+                          ),
+                        )}
+                        <td data-title="รายได้ก่อน VAT">{fmt(line.income)}</td>
+                        <td data-title="ส่วนเหลือ">{fmt(line.left)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {!group.lines.length && <small>ไม่มีรายการเปิดขาย</small>}
+              </div>
+            </section>
+          );
+        })}
+        <section tabIndex={-1} id="efp-07" className="efp-sheet tax">
+          <h3>
+            <i>07</i>VAT และค่ารับเงิน
+          </h3>{" "}
+          <div className="efp-nav">
+            {["ราคายังไม่รวม VAT", "ราคาที่รวม VAT แล้ว"].map((t, i) => (
+              <button
+                key={t}
+                aria-pressed={s.inclusive === !!i}
+                onClick={() => change((a) => (a.inclusive = !!i))}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          <small>
+            เปลี่ยนวิธีอ่านราคาทุกช่องโดยคงตัวเลขเดิม · ค่ารับชำระคิดจากยอดก่อน VAT
+          </small>
+          <div className="efp-fields">
+            {field("VAT (%)", "vat")}
+            {field("ค่ารับเงิน (%)", "fee")}
+            {field("ภาษีซื้อหักได้ / เดือน", "inputVAT")}
+          </div>
+          <small>
+            กรอกต้นทุนไม่รวมภาษีซื้อที่หักได้ ระบุภาษีซื้อแยกตามใบกำกับ
+            ให้เครดิตส่วนเกินยกไปเดือนถัดไป
+          </small>
+        </section>{" "}
+        <div tabIndex={-1} id="efp-08" className="efp-layout">
+          <section>
+            <h3>สรุปต่อเดือน</h3>
+            {pairs([
+              ["แพ็กเกจเฉลี่ย", r.subscriptions],
+              ["ส่วนเสริม", r.extra],
+              ["ขายระบบ", r.systems.income],
+              ["โฆษณา", r.ads.income],
+              ["ยอดขายรวม VAT เฉลี่ย", r.revenue + r.vat],
+              ["หักภาษีขายเฉลี่ย", r.vat],
+              ["รายได้ไม่รวม VAT", r.revenue],
+              ["ต้นทุนตรงทุกช่องทาง", r.direct + r.otherCosts],
+              ["ค่ารับชำระ", r.fees],
+              ["ค่าใช้จ่ายประจำรวมบัญชีฟรี", r.fixed],
+              ["กำไรเดือนปกติ", r.profit],
+            ])}
+            <small>
+              เฉลี่ยค่ารายปี 12 เดือน · ภาษีขายแยกออกครั้งเดียว
+              ภาษีที่ต้องนำส่งดูตามเดือนรับเงินจริง
+            </small>
+          </section>
+          <section>
+            <h3>ปีแรกและเงินสด</h3>
+            {pairs([
+              ["กำไรเดือนแรกรวมติดตั้ง", r.first],
+              ["รายได้ปีแรก", r.yearRevenue],
+              ["ต้นทุนปีแรก", r.yearRevenue - r.yearProfit],
+              ["กำไรปีแรก", r.yearProfit],
+              ["เงินลงทุนก่อนเปิดบริการ", r.initial],
+              ["เงินสดสะสมสิ้นปี", r.cash[11].balance],
+            ])}
+            <small>
+              กำไรก่อนดอกเบี้ย ภาษีเงินได้ ค่าเสื่อมและค่าตัดจำหน่าย •
+              สมมติไม่มีหนี้สูญและไม่มีการเปลี่ยนสมาชิก
+            </small>
+          </section>
+          <section>
+            <h3>จุดคุ้มทุนโดยประมาณ</h3>
+            {field("กำไรเป้าหมาย / เดือน", "target")}
+            {[
+              [0, "คุ้มค่าใช้จ่าย"],
+              [s.target, "ถึงเป้ากำไร"],
+            ].map(([v, t]) => (
+              <div className="efp-line" key={t}>
+                <span>{t}</span>
+                <b>
+                  {r.needed(+v) == null ? "คำนวณไม่ได้" : r.needed(+v) + " บริษัท"}
+                </b>
+              </div>
+            ))}
+            <div className="efp-line">
+              กำไรสะสมครอบเงินลงทุน
+              <b>{r.payback == null ? "ยังไม่คืนทุน" : r.payback + " เดือน"}</b>
+            </div>
+            <small>
+              คงสัดส่วนแพ็กเกจ ค่าใช้จ่าย บัญชีฟรี และยอดขายเสริม ระบบ และโฆษณาเท่าเดิม
+            </small>
+            {r.paid > 0 &&
+              compare.map((n, i) => (
+                <div className="efp-line" key={i}>
+                  <Field
+                    count
+                    title="เทียบจำนวนบริษัท"
+                    value={n}
+                    set={(v) =>
+                      setCompare(compare.map((old, j) => (i === j ? v : old)))
+                    }
+                  />
+                  <b>{money(r.volume(n))} / เดือน</b>
+                </div>
               ))}
-            </tbody>
-          </table>
+          </section>
         </div>
-      </section>
-      <div className="efp-dock">
-        <span>
-          กำไรต่อเดือน <strong>{money(r.profit)}</strong>
-        </span>
-        <button className="efp-save" onClick={save}>
-          <Download size={18} /> บันทึกทั้งหมดเป็นภาพเดียว
-        </button>
+        <section tabIndex={-1} id="efp-09">
+          <h3>เงินสดและ VAT รายเดือน</h3>
+          <small>
+            รับรายปีล่วงหน้าและส่งมอบงานติดตั้งเดือนแรก · สมมตินำส่ง VAT ในเดือนเดียวกัน
+            ยอดสะสมเริ่มจากหักเงินลงทุน {money(r.initial)}
+          </small>
+          <div className="efp-scroll">
+            <table>
+              <thead>
+                <tr>
+                  {[
+                    "เดือน",
+                    "เก็บรวม VAT",
+                    "ภาษีขาย",
+                    "ภาษีซื้อ",
+                    "นำส่ง",
+                    "เครดิตยกไป",
+                    "จ่ายก่อน VAT",
+                    "สุทธิ",
+                    "สะสม",
+                  ].map((h) => (
+                    <th key={h}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {r.cash.map((m, i) => (
+                  <tr key={i}>
+                    <td>{i + 1}</td>
+                    {[
+                      m.receipts + m.output,
+                      m.output,
+                      s.inputVAT,
+                      m.payable,
+                      m.credit,
+                      m.expense,
+                      m.flow,
+                      m.balance,
+                    ].map((v, j) => (
+                      <td key={j}>{fmt(v)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <div className="efp-dock">
+          <select
+            aria-label="ไปยังส่วนที่ต้องการ"
+            value=""
+            onChange={(e) => {
+              const target = document.getElementById(e.currentTarget.value);
+              target?.scrollIntoView({ block: "start" });
+              target?.focus({ preventScroll: true });
+            }}
+          >
+            <option value="" disabled>
+              ไปที่ส่วน…
+            </option>
+            {[
+              "แพ็กเกจ",
+              "ต้นทุนต่อบริษัท",
+              "ค่าใช้จ่ายและลงทุน",
+              "ส่วนเสริม",
+              "ขายระบบ",
+              "โฆษณา",
+              "VAT และค่ารับเงิน",
+              "สรุปและจุดคุ้มทุน",
+              "เงินสด 12 เดือน",
+            ].map((label, i) => (
+              <option key={label} value={"efp-0" + (i + 1)}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <span>
+            กำไรต่อเดือน <strong>{money(r.profit)}</strong>
+          </span>
+          <button className="efp-save" onClick={save}>
+            <Download size={18} /> บันทึกภาพรวม
+          </button>
+        </div>
       </div>
     </div>
   );
