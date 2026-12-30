@@ -89,10 +89,13 @@ test("App Shop and ads use edited coin prices once per sale and include fees, co
   assert.equal(m.systems.length, 1);
   assert.equal(m.coinRate, 9);
   Object.assign(m.systems[0], { qty: 2, cost: 100 });
-  Object.assign(m.ads[0], { qty: 3, cost: 10 });
+  m.ads[0].cost = 10;
+  m.ads[0].placements = { dashboard: 1, feed: 1, sidebar: 1 };
   const r = forecast(m);
   close(r.systems.income, 1800);
   close(r.ads.income, 270);
+  close(r.soldSlots, 3);
+  close(r.ads.cost, 30);
   close(r.revenue, 2070);
   close(r.paid, 0);
   close(r.profit, 2070 * 0.97 - 230 - 100000);
@@ -107,4 +110,19 @@ test("App Shop and ads use edited coin prices once per sale and include fees, co
   close(v.systems.income, 2000);
   close(v.volume(1), v.profit);
   close(v.cash[0].flow, v.profit);
+});
+
+test("Ad placements aggregate across durations without charging unselected slots", () => {
+  const m = scenario(undefined, "empty");
+  m.ads[0].placements.feed = 2;
+  m.ads[1].placements.feed = 1;
+  m.ads[1].placements.sidebar = 3;
+  const r = forecast(m);
+  assert.deepEqual(
+    r.placements.map((p) => p.qty),
+    [0, 3, 3],
+  );
+  close(r.soldSlots, 6);
+  close(r.revenue, (2 * 30 + 4 * 60) * m.coinRate);
+  close(r.cash[11].balance, r.yearProfit - r.initial);
 });

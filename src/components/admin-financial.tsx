@@ -15,6 +15,7 @@ import {
   type PriceList,
   type Model,
 } from "@/lib/financial-model";
+import { adSlots, slotNames } from "@/lib/ad-placements";
 import "./admin-financial.css";
 const fmt = (n: number) =>
   n.toLocaleString("en-US", {
@@ -79,6 +80,7 @@ const expenseNames = (initial: boolean) =>
   initial
     ? ["พัฒนาระบบ", "ออกแบบและทดสอบ", "อุปกรณ์", "เอกสารและสัญญา", "เปิดตัว"]
     : ["ทีมพัฒนา", "ทีมขาย", "คลาวด์กลาง", "การตลาด", "บัญชีและสำนักงาน", "ซอฟต์แวร์"];
+const placementTitle = `พื้นที่โฆษณา ${adSlots.length} ตำแหน่ง`;
 const channels = [
   {
     key: "systems",
@@ -87,7 +89,7 @@ const channels = [
     unit: "สิทธิ์",
     tone: "#12698c",
   },
-  { key: "ads", number: "06", title: "ขายโฆษณา", unit: "แพ็ก", tone: "#a4470c" },
+  { key: "ads", number: "06", title: "ขายโฆษณา", unit: "ครั้ง", tone: "#a4470c" },
 ] as const;
 function report(canvas: HTMLCanvasElement, s: Model, compare: number[]) {
   const r = forecast(s),
@@ -96,6 +98,8 @@ function report(canvas: HTMLCanvasElement, s: Model, compare: number[]) {
   // The report includes one additional 30px row per add-on at double resolution.
   canvas.height =
     3700 +
+    224 +
+    60 * s.ads.length +
     60 * s.extras.length +
     channels.reduce((h, { key }) => h + 224 + 60 * s[key].length, 0);
   c.scale(2, 2);
@@ -338,6 +342,26 @@ function report(canvas: HTMLCanvasElement, s: Model, compare: number[]) {
   );
   for (const { key, title, number, unit, tone } of channels) {
     const group = r[key];
+    if (key === "ads") {
+      table(
+        "06   " + placementTitle + "   •   ยอดขายต่อเดือนแยกตามตำแหน่ง",
+        tone,
+        ["แพ็กโฆษณา", ...adSlots.map((slot) => slotNames[slot]), "รวมครั้งที่ขาย"],
+        [220, ...adSlots.map(() => 690 / adSlots.length), 186],
+        [
+          ...s.ads.map((a, i) => [
+            a.name,
+            ...adSlots.map((slot) => String(a.placements[slot])),
+            String(r.ads.lines[i].qty),
+          ]),
+          [
+            "รวมต่อเดือน",
+            ...r.placements.map((p) => String(p.qty)),
+            String(r.soldSlots),
+          ],
+        ],
+      );
+    }
     table(
       number +
         "   " +
@@ -818,7 +842,7 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
           "ต้นทุนบาท / " + unit,
         ];
         return (
-          <section key={key} className={"efp-sheet " + key}>
+          <section key={key} className={"efp-sheet efp-" + key}>
             <h3>
               <i>{number}</i>
               {title}
@@ -835,9 +859,40 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
               </div>
             ) : (
               <small>
-                กรอกจำนวนแพ็กที่ขายต่อเดือน นับแต่ละแพ็กครั้งเดียวแม้แสดงหลายตำแหน่ง · ใช้อัตรา{" "}
-                {fmt(s.coinRate)} บาทต่อเหรียญจากข้อ 05
+                กรอกจำนวนครั้งที่ขายต่อเดือนแยกตามตำแหน่ง ถ้าโฆษณาเดียวลง 2 จุด ให้กรอกจุดละ
+                1 ครั้ง · ใช้อัตรา {fmt(s.coinRate)} บาทต่อเหรียญจากข้อ 05
               </small>
+            )}
+            {key === "ads" && (
+              <div className="efp-placements">
+                <div className="efp-placement-title">
+                  <strong>{placementTitle}</strong>
+                  <b>ขายรวม {r.soldSlots.toLocaleString("en-US")} ครั้ง / เดือน</b>
+                </div>
+                <div className="efp-placement-grid">
+                  {r.placements.map(({ slot, qty }, index) => (
+                    <div key={slot}>
+                      <strong>
+                        <i>{index + 1}</i>
+                        {slotNames[slot]}
+                      </strong>
+                      {s.ads.map((a, i) => (
+                        <Field
+                          key={i}
+                          title={a.name}
+                          context={slotNames[slot]}
+                          count
+                          value={a.placements[slot]}
+                          set={(n) =>
+                            change((d) => (d.ads[i].placements[slot] = n))
+                          }
+                        />
+                      ))}
+                      <b>รวม {qty.toLocaleString("en-US")} ครั้ง / เดือน</b>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
             <div className="efp-sales" aria-live="polite">
               <span>
@@ -865,17 +920,28 @@ export function Financial({ load }: { load?: () => Promise<PriceList> }) {
                   {group.lines.map((line, i) => (
                     <tr key={i}>
                       <th scope="row">{line.name}</th>
-                      {(["qty", "coins", "cost"] as const).map((k, j) => (
-                        <td key={k}>
-                          <Field
-                            title={labels[j]}
-                            context={line.name}
-                            count={k === "qty"}
-                            value={line[k]}
-                            set={(n) => change((a) => (a[key][i][k] = n))}
-                          />
-                        </td>
-                      ))}
+                      {(["qty", "coins", "cost"] as const).map((k, j) =>
+                        key === "ads" && k === "qty" ? (
+                          <td key={k} data-title="ครั้ง / เดือน">
+                            {line.qty.toLocaleString("en-US")}
+                          </td>
+                        ) : (
+                          <td key={k}>
+                            <Field
+                              title={labels[j]}
+                              context={line.name}
+                              count={k === "qty"}
+                              value={line[k]}
+                              set={(n) =>
+                                change((a) => {
+                                  if (k === "qty") a.systems[i].qty = n;
+                                  else a[key][i][k] = n;
+                                })
+                              }
+                            />
+                          </td>
+                        ),
+                      )}
                       <td data-title="รายได้ก่อน VAT">{fmt(line.income)}</td>
                       <td data-title="ส่วนเหลือ">{fmt(line.left)}</td>
                     </tr>

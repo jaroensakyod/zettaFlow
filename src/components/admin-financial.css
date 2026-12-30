@@ -719,11 +719,11 @@
     flex: none;
   }
 }
-.efp-sheet.systems {
+.efp-sheet.efp-systems {
   --tone: #12698c;
   --light: #e5f6fc;
 }
-.efp-sheet.ads {
+.efp-sheet.efp-ads {
   --tone: #a4470c;
   --light: #fff1e3;
 }
@@ -756,7 +756,7 @@
 .efp-rate input {
   background: var(--light);
 }
-.efp :is(.systems, .ads) tbody th {
+.efp :is(.efp-systems, .efp-ads) tbody th {
   white-space: normal;
   min-width: 140px;
 }
@@ -771,4 +771,59 @@
   .efp-sales span:last-child {
     flex-basis: 100%;
   }
+}
+.efp-placements {
+  margin: 14px 0;
+  color: var(--tone);
+}
+.efp-placement-title,
+.efp-placement-grid strong,
+.efp-placement-grid label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.efp-placement-title {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  font-size: 16px;
+  margin-bottom: 10px;
+}
+.efp-placement-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 248px), 1fr));
+  gap: 10px;
+}
+.efp-placement-grid > div {
+  padding: 14px;
+  border: 1px solid #f9dcbf;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fff6ed, white);
+}
+.efp-placement-grid i {
+  font-style: normal;
+  background: var(--tone);
+  border-radius: 9px;
+  color: white;
+  text-align: center;
+  min-width: 27px;
+  line-height: 27px;
+}
+.efp-placement-grid label {
+  justify-content: space-between;
+  margin: 8px 0;
+  color: #373451;
+}
+.efp-placement-grid input {
+  width: 46%;
+  background: white;
+  border-color: #ebd1be;
+  padding: 7px;
+  margin: 0;
+}
+.efp-placement-grid b {
+  display: block;
+  border-top: 1px solid #f6dcc8;
+  padding-top: 9px;
+  text-align: right;
 }

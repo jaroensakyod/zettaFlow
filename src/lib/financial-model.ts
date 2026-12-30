@@ -1,3 +1,4 @@
+import { adSlots, type AdSlot } from "./ad-placements";
 import { plans, addons, VAT, overageRates } from "./billing";
 
 export type PriceList = {
@@ -51,7 +52,13 @@ export function scenario(
   return {
     coinRate: rates?.length ? Math.round(Math.min(...rates) * 100) / 100 : 8,
     systems: systems.map(blank),
-    ads: ads.map(blank),
+    ads: ads.map((a) => ({
+      ...a,
+      cost: 0,
+      placements: Object.fromEntries(
+        adSlots.map((slot) => [slot, 0]),
+      ) as Record<AdSlot, number>,
+    })),
     plans: plans.map((p, i) => {
       const price = catalog.plans?.find((v) => v.id === p.id) ?? p;
       return {
@@ -136,7 +143,17 @@ export function forecast(s: Model) {
     };
   };
   const systems = sales(s.systems),
-    ads = sales(s.ads);
+    ads = sales(
+      s.ads.map((a) => ({
+        ...a,
+        qty: sum(adSlots.map((slot) => a.placements[slot])),
+      })),
+    );
+  const placements = adSlots.map((slot) => ({
+    slot,
+    qty: sum(s.ads.map((a) => a.placements[slot])),
+  }));
+  const soldSlots = sum(placements.map((p) => p.qty));
   const otherSales = extra + systems.income + ads.income,
     otherCosts = extraCost + systems.cost + ads.cost;
   const revenue = subscriptions + otherSales,
@@ -193,6 +210,8 @@ export function forecast(s: Model) {
     extraCost,
     systems,
     ads,
+    placements,
+    soldSlots,
     otherCosts,
     revenue,
     fixed,
