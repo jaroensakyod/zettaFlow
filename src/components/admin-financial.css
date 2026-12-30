@@ -873,7 +873,15 @@
   .efp-summary strong {
     color: var(--tone, #5433bf);
     text-align: right;
-    max-width: 33cqw;
+    max-width: 42cqw;
+    font-size: clamp(15px, 4.3cqw, 19px);
+    line-height: 1.2;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+  }
+  .efp-card-title {
+    color: #414563;
+    font-weight: 600;
   }
   .efp button.efp-summary i {
     font-style: normal;
@@ -1417,7 +1425,8 @@
     border-radius: 6px;
   }
   .efp .efp-kpi strong {
-    font-size: clamp(11px, 3.18cqw, 18px);
+    font-size: clamp(14px, 4cqw, 19px);
+    font-weight: 800;
     text-align: center;
     letter-spacing: -0.35px;
     margin-top: 3px;
@@ -1483,12 +1492,17 @@
   }
   .efp .efp-grid-total > div {
     display: flex;
-    justify-content: space-evenly;
-    gap: 3px;
-    flex-wrap: wrap;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+    color: #404467;
+    font-weight: 500;
   }
   .efp .efp-grid-total b {
-    font-size: 12px;
+    color: color-mix(in srgb, var(--accent) 78%, black);
+    font-size: clamp(13px, 3.9cqw, 18px);
+    font-weight: 800;
+    letter-spacing: -0.3px;
   }
   .efp .efp-shortcuts {
     display: grid;
@@ -1559,7 +1573,6 @@
     grid-column: 1/-1;
     max-width: none;
     text-align: right;
-    font-size: 13px;
   }
   .efp button.efp-summary[aria-expanded="false"] small {
     font-size: 10px;
@@ -1658,7 +1671,15 @@
   .efp .efp-dock .efp-save {
     background: linear-gradient(130deg, #a056fc, #4d17bc);
   }
+  .efp .efp-dock > span {
+    color: #505471;
+    font-size: 11px;
+  }
   .efp .efp-dock strong {
+    font-size: clamp(14px, 4.2cqw, 18px);
+    line-height: 1.2;
+    font-weight: 800;
+    letter-spacing: -0.35px;
     color: #462894;
   }
   .efp .efp-dock .efp-red {
@@ -1705,6 +1726,8 @@
   .efp .efp-kpi span {
     overflow-wrap: normal;
     text-wrap: balance;
+    color: #414563;
+    font-weight: 500;
   }
   .efp .efp-kpi span svg {
     width: 15px;
@@ -1716,6 +1739,6 @@
 }
 @container financial (min-width:340px) and (max-width:699px) {
   .efp .efp-kpi:not(:has([data-long="true"])) strong {
-    font-size: clamp(10px, 3cqw, 18px);
+    font-size: clamp(11px, 3.4cqw, 18px);
   }
 }
