@@ -26,7 +26,7 @@ export type FlowAction =
   | { type: "feedback"; kind: "bug" | "idea"; text: string; label: string }
   /** Opens the chat with the EliteFlow team (ติดต่อเจ้าหน้าที่). */
   | { type: "contact"; label: string };
-export type FlowCard = { title: string; sub: string; tone?: "danger" | "warn" | "ok"; view?: string };
+export type FlowCard = { agenda?: import("./flow-speech").AgendaSpeech; title: string; sub: string; tone?: "danger" | "warn" | "ok"; view?: string };
 export type FlowReply = { reply: string; actions: FlowAction[]; cards: FlowCard[]; engine: string };
 
 const viewLabels: Record<string, string> = {

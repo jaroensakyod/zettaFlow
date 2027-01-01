@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Paperclip, Send, X, Check, FileText, ArrowRight, Mic, Square, Volume2, VolumeX, Trash2, MessageSquareHeart, MessageCircle } from "lucide-react";
 import { departmentNames } from "@/lib/catalog";
 import type { FlowAction, FlowCard } from "@/lib/flow";
+import { spokenReply } from "@/lib/flow-speech";
 import { agendaDestination } from "@/lib/planner-link";
 import type { TaskDraft } from "@/lib/flow-intent";
 import type { Context } from "@/lib/types";
@@ -391,7 +392,7 @@ export function FlowAssistant({
         } catch {}
         return next;
       });
-      if (session === voiceSession.current) speak(reply.reply, spoken, botId);
+      if (session === voiceSession.current) speak(spokenReply(reply.reply, reply.cards, personality), spoken, botId);
       if (auto && auto.type === "open") setTimeout(() => openView(auto.view), 0);
     } catch (e) {
       push({ from: "bot", text: "ขอโทษค่ะ ตอนนี้ตอบไม่ได้: " + (e as Error).message, actions: [], cards: [] });
@@ -497,7 +498,7 @@ export function FlowAssistant({
             </button>
             {!ctx.demo && <label>
               <input type="checkbox" checked={onlineVoice} onChange={e => {
-                if (e.target.checked && !confirm("ส่งข้อความคำตอบไม่เกิน 400 ตัวอักษรต่อครั้งให้ Gemini อ่านออกเสียงในแชตนี้ ใช้โควตา AI และอาจมีค่าใช้จ่าย ต้องการเปิดไหม")) return;
+                if (e.target.checked && !confirm("ส่งคำตอบรวมถึงชื่องานและรายละเอียดในการ์ดให้ Gemini อ่านเป็นช่วงละไม่เกิน 400 ตัวอักษร แต่ละช่วงใช้โควตา AI และอาจมีค่าใช้จ่าย ต้องการเปิดไหม")) return;
                 stopVoice();
                 setVoiceError("");
                 setOnlineVoice(e.target.checked);
@@ -553,7 +554,7 @@ export function FlowAssistant({
                   {botAv}
                   <div className="flow-bot">
                   <FlowText text={m.text} />
-                  <button className="flow-replay" type="button" onClick={() => readId === m.id ? stopVoice() : speak(m.text, true, m.id)}>
+                  <button className="flow-replay" type="button" onClick={() => readId === m.id ? stopVoice() : speak(spokenReply(m.text, m.cards, personality), true, m.id)}>
                     {readId === m.id ? <Square size={12}/> : <Volume2 size={14}/>}
                     {readId === m.id ? "หยุดเสียง" : "ฟังคำตอบ"}
                   </button>

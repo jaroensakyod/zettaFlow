@@ -1,3 +1,4 @@
+import { noteExcerpt } from "./flow-speech";
 import { matchingNotes, plannerLink } from "./planner-link";
 import { statusLabels } from "./catalog";
 import { addDays, parseDue } from "./flow-intent";
@@ -132,7 +133,12 @@ export function agendaResult(
       )
         return [];
       const time = String(d.startTime || d.time || "").slice(0, 5);
+      const day = from && start < from && end >= from ? from : start;
       const notes = String(d.notes || d.description || d.purpose || "").trim();
+      const noteTime = /^(?:เวลา\s*)?(\d{1,2}:\d\d)(?:\s*น\.)?$/m.exec(
+        notes,
+      )?.[1];
+      const speechTime = time || noteTime?.padStart(5, "0") || "";
       const sub = [
         sources[kind],
         dates(start, end),
@@ -156,8 +162,20 @@ export function agendaResult(
               encodeURIComponent(id);
       return [
         {
-          key: (start || "9999") + time,
-          card: { title: String(d.name || sources[kind]), sub, view },
+          key: (day || "9999") + (speechTime || "99"),
+          card: {
+            title: String(d.name || sources[kind]),
+            sub,
+            view,
+            agenda: {
+              day,
+              time: day === start ? speechTime : "",
+              until: day === end ? String(d.endTime || "") : "",
+              location: String(d.location || ""),
+              status: statusLabels[status] || status,
+              detail: noteExcerpt(String(d.name || ""), notes.slice(0, 160)),
+            },
+          },
         },
       ];
     })
