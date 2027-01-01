@@ -75,6 +75,18 @@ export function parseDue(text: string, today: string) {
   return "";
 }
 
+// The assistant opens the same full-screen planner as the dashboard button.
+export function plannerTarget(message: string, today: string) {
+  const text = message.replace(/\s/g, "");
+  const title = /ปฏิทิน|แพลนเนอร์|แพลน(?:ราย)?(?:ปี|เดือน)|แผน(?:รายปี|รายเดือน)|planyear|planner|calendar/i;
+  if (!title.test(text) || /ไม่ต้องเปิด|อย่าเปิด|วิธีเปิด|เปิดไม่ได้|เปิดไม่ขึ้น|^(?:ช่วย)?(?:สร้าง|เพิ่ม|ลบ|บันทึก|แก้ไข)/.test(text)) return "";
+  if (!/(?:เปิด|พาไป|ไปที่|ขอดู|^ดู|^ไป)(?:หน้า|ดู|ที่|ให้ดู|ใน){0,2}(?:ภาพรวม)?(?:ปฏิทิน|แพลน|แผนราย|planyear|planner|calendar)/i.test(text)
+      && !/^(?:ปฏิทิน|แพลนเนอร์|planyear|calendar|planner)(?:รายปี|รายเดือน|12เดือน)?$/i.test(text)) return "";
+  const mode = /12เดือน/.test(text) ? "year" : /รายปี|ทั้งปี|แพลนปี/.test(text) ? "bars" : "month";
+  const day = parseDue(text, today);
+  return "dashboard?planner=" + mode + (day ? "&day=" + day : "");
+}
+
 export function pageFor(text: string) {
   const t = text.toLowerCase();
   const exact = modules.find((m) => t.includes(m.label.toLowerCase()));
@@ -108,6 +120,8 @@ export const feedbackIsEmpty = (message: string) =>
 
 export function routeIntent(message: string, today: string): Intent {
   const text = message.trim();
+  const planner = plannerTarget(text, today);
+  if (planner) return { kind: "open", view: planner };
   const create = /^(?:ช่วย)?(?:สร้าง|เพิ่ม|มอบหมาย)งาน(?:ใหม่)?\s*(.*)$/s.exec(text);
   if (create) {
     let rest = create[1];

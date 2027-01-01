@@ -74,13 +74,19 @@ const spanOf = (e: Entity): [string, string] => {
 };
 const timeOf = (e: Entity) => String(e.data.startTime || e.data.time || "").slice(0, 5);
 
+export type PlannerView = "bars" | "year" | "month";
+
 export function PlanYear({
+  initialView = "month",
+  initialDay,
   ctx,
   today,
   onClose,
   onAdded,
   sampleEntries,
 }: {
+  initialView?: PlannerView;
+  initialDay?: string;
   ctx: Context;
   today: string;
   onClose: () => void;
@@ -88,8 +94,9 @@ export function PlanYear({
   /** Sample mode: these entries instead of GET /calendar. */
   sampleEntries?: Entity[];
 }) {
-  const [year, setYear] = useState(Number(today.slice(0, 4))),
-    [picked, setPicked] = useState(today),
+  const day = initialDay || today;
+  const [year, setYear] = useState(Number(day.slice(0, 4))),
+    [picked, setPicked] = useState(day),
     [rows, setRows] = useState<Entity[] | null>(null),
     [adding, setAdding] = useState(false),
     [reading, setReading] = useState<Entity | null>(null),
@@ -98,8 +105,8 @@ export function PlanYear({
     [recolor, setRecolor] = useState(""),
     // ทั้งปี (12 small months) or รายเดือน (one big month with task bars)
     // รายปี (task bars along every month), 12 เดือน (small calendars) or รายเดือน (one big month)
-    [view, setView] = useState<"bars" | "year" | "month">("month"),
-    [vm, setVm] = useState(Number(today.slice(5, 7)));
+    [view, setView] = useState<PlannerView>(initialView),
+    [vm, setVm] = useState(Number(day.slice(5, 7)));
   const openMonth = (m: number) => {
     setVm(m);
     setView("month");

@@ -337,6 +337,15 @@ export function FlowAssistant({
     setText("");
     rec.start();
   };
+  const openView = (view: string) => {
+    // Older conversations can still contain the old calendar action.
+    if (view === "calendar") view = "dashboard?planner=month";
+    if (view.startsWith("dashboard?planner=")) {
+      setOpen(false);
+      try { sessionStorage.setItem(STORE + "-open", "0"); } catch {}
+    }
+    navigate(view);
+  };
   const send = async (message: string, file?: File, spoken = false) => {
     if (busy || (!message.trim() && !file)) return;
     push({ from: "me", text: message || "สรุปเอกสารนี้ให้หน่อย", file: file?.name });
@@ -382,7 +391,7 @@ export function FlowAssistant({
         return next;
       });
       if (session === voiceSession.current) speak(reply.reply, spoken, botId);
-      if (auto && auto.type === "open") setTimeout(() => navigate(auto.view), 0);
+      if (auto && auto.type === "open") setTimeout(() => openView(auto.view), 0);
     } catch (e) {
       push({ from: "bot", text: "ขอโทษค่ะ ตอนนี้ตอบไม่ได้: " + (e as Error).message, actions: [], cards: [] });
     } finally {
@@ -571,7 +580,7 @@ export function FlowAssistant({
                           key={i}
                           className="secondary flow-action"
                           onClick={() => {
-                            navigate(a.view);
+                            openView(a.view);
                             markDone(m.id, "open:" + a.view);
                           }}
                         >

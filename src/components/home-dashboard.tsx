@@ -70,6 +70,7 @@ import { HowToStart } from "./how-to-start";
 import { HelloAd } from "./hello-ad";
 import { EventReader } from "./event-notebook";
 import { EventModal } from "./event-modal";
+import { useSearchParams, useRouter } from "next/navigation";
 import { PlanYear } from "./plan-year";
 import { homeSample, homeIsEmpty } from "@/lib/mock/home";
 import { isCostCategory } from "@/lib/expense-categories";
@@ -903,6 +904,12 @@ function CalendarCard({
   selected: string;
   setSelected: (d: string) => void;
 }) {
+  const params = useSearchParams();
+  const router = useRouter();
+  const mode = params.get("planner");
+  const planner = mode === "month" || mode === "year" || mode === "bars" ? mode : null;
+  const day = params.get("day") || "";
+  const initialDay = /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0, 10) === day ? day : undefined;
   const [month, setMonth] = useState(selected.slice(0, 7)),
     [realEntries, setEntries] = useState<Entity[]>([]),
     [adding, setAdding] = useState(false),
@@ -1045,9 +1052,14 @@ function CalendarCard({
       </div>
       {/* Rendered on the page itself: on phones the calendar sits in the side drawer, whose slide would
           otherwise keep PlanYear to the drawer's width instead of the whole screen. */}
-      {planYear &&
+      {(planYear || (planner && typeof document !== "undefined")) &&
         createPortal(
-          <PlanYear ctx={ctx} today={today} sampleEntries={sampleEntries} onClose={() => setPlanYear(false)} onAdded={onAdded} />,
+          <PlanYear key={planner + day} ctx={ctx} today={today} sampleEntries={sampleEntries}
+            initialView={planner || "month"} initialDay={planner ? initialDay : undefined}
+            onClose={() => {
+              setPlanYear(false);
+              if (planner) router.replace("/workspace/dashboard", { scroll: false });
+            }} onAdded={onAdded} />,
           document.body,
         )}
       {reading && <EventReader event={reading} close={() => setReading(null)} />}

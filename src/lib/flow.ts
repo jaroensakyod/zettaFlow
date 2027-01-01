@@ -33,7 +33,7 @@ const viewLabels: Record<string, string> = {
   feed: "เครือข่ายธุรกิจ",
   jobs: "หางาน & จับคู่",
   dashboard: "ภาพรวมงาน",
-  calendar: "ปฏิทิน",
+  calendar: "ปฏิทิน PlanYear",
   chat: "แชททีม",
   company: "โปรไฟล์บริษัท",
   team: "ทีม & สิทธิ์",
@@ -41,7 +41,7 @@ const viewLabels: Record<string, string> = {
   "ai-inbox": "Data Inbox",
 };
 const labelOf = (view: string) => viewLabels[view] || catalog[view]?.label || view;
-const open = (view: string, auto = false): FlowAction => ({ type: "open", view, label: "เปิดหน้า" + labelOf(view), auto });
+const open = (view: string, auto = false): FlowAction => ({ type: "open", view: view === "calendar" ? "dashboard?planner=month" : view, label: "เปิดหน้า" + labelOf(view), auto });
 const baht = (n: number) => "฿" + n.toLocaleString("th-TH", { maximumFractionDigits: 0 });
 const bangkokToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" });
 const dayDiff = (a: string, b: string) =>
@@ -256,6 +256,9 @@ async function chatReply(ctx: Context, input: unknown, style: AssistantStyle): P
     };
   // แจ้งปัญหา / ข้อเสนอแนะ: with AI, explain the feature if it exists or say it is not supported yet; always offer to
   // pass it to the EliteFlow team (sent only when the user presses the button).
+  const intent = routeIntent(message, today);
+  if (intent.kind === "open" && intent.view.startsWith("dashboard?planner="))
+    return { reply: "เปิดปฏิทิน PlanYear ในหน้าภาพรวมให้แล้วค่ะ", actions: [{ type: "open", view: intent.view, label: "เปิดปฏิทิน PlanYear", auto: true }], cards: [], engine: "rules" };
   const previous = history.filter(t => t.from === "me").at(-1)?.text;
   const agenda = agendaQuery(message, today, previous);
   if (agenda) return agendaResult(await agendaRows(ctx, agendaKinds), agenda);
@@ -288,7 +291,6 @@ async function chatReply(ctx: Context, input: unknown, style: AssistantStyle): P
       engine: "rules",
     };
   }
-  const intent = routeIntent(message, today);
   if (intent.kind === "open")
     return { reply: `เปิดหน้า${labelOf(intent.view)}ให้แล้วค่ะ`, actions: [open(intent.view, true)], cards: [], engine: "rules" };
   // With AI on, task requests go to the model too: it also picks up the person, time and place.

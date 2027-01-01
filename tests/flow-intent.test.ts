@@ -55,3 +55,16 @@ test("asking for a person opens the chat with the EliteFlow team; company staff 
   for (const m of ["ติดต่อเจ้าหน้าที่", "ขอคุยกับแอดมินหน่อย", "อยากคุยกับคนจริง", "ติดต่อทีมงานยังไง", "ขอสายเจ้าหน้าที่"]) assert.ok(wantsStaff(m), m);
   for (const m of ["พนักงานคนไหนลาวันนี้", "สรุปยอดขายสัปดาห์นี้", "แจ้งปัญหา / เสนอแนะ"]) assert.ok(!wantsStaff(m), m);
 });
+
+test("calendar requests open the overview PlanYear in the requested view", () => {
+  for (const [text, target] of [
+    ["มึงเปิดปฏิทินให้กูหน่อยดิ", "month"],
+    ["เปิดปฏิทินหน้า ภาพรวม", "month"],
+    ["ขอดูแพลนรายเดือน", "month"],
+    ["ช่วยเปิดแพลนรายปี", "bars"],
+    ["เปิด PlanYear 12 เดือน", "year"],
+    ["เปิดปฏิทินพรุ่งนี้", "month&day=2026-10-20"],
+  ]) assert.deepEqual(routeIntent(text, today), { kind: "open", view: "dashboard?planner=" + target });
+  assert.notEqual(routeIntent("พรุ่งนี้มีอะไรในปฏิทินบ้าง", today).kind, "open");
+  assert.equal(routeIntent("สร้างงานเปิดปฏิทิน", today).kind, "create_task");
+});
