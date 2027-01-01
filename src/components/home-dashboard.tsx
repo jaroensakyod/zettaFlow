@@ -68,6 +68,7 @@ import { CompanyLogo } from "./feed";
 import { api, money, Loading, Modal } from "./shared";
 import { HowToStart } from "./how-to-start";
 import { HelloAd } from "./hello-ad";
+import { EventReader } from "./event-notebook";
 import { EventModal } from "./event-modal";
 import { PlanYear } from "./plan-year";
 import { homeSample, homeIsEmpty } from "@/lib/mock/home";
@@ -906,6 +907,7 @@ function CalendarCard({
     [realEntries, setEntries] = useState<Entity[]>([]),
     [adding, setAdding] = useState(false),
     [planYear, setPlanYear] = useState(false),
+    [reading, setReading] = useState<Entity | null>(null),
     entries = sampleEntries || realEntries;
   // Keep the calendar in step when the mobile overview changes the selected date.
   useEffect(() => { setMonth(selected.slice(0, 7)); }, [selected]);
@@ -1021,7 +1023,7 @@ function CalendarCard({
             const Icon = agendaIcons[e.kind] || CalendarDays;
             return (
               <li key={e.id}>
-                <button onClick={() => navigate(e.kind === "events" ? "calendar" : e.kind)}>
+                <button onClick={() => e.kind === "events" && !sampleEntries ? setReading(e) : navigate(e.kind === "events" ? "calendar" : e.kind)}>
                   <span className="hd-agenda-time">{entryTime(e) || kindLabels[e.kind] || "ทั้งวัน"}</span>
                   <Icon size={15} className={"hd-agenda-icon " + e.kind} />
                   <span className="hd-agenda-title">{String(e.data.name)}</span>
@@ -1048,6 +1050,7 @@ function CalendarCard({
           <PlanYear ctx={ctx} today={today} sampleEntries={sampleEntries} onClose={() => setPlanYear(false)} onAdded={onAdded} />,
           document.body,
         )}
+      {reading && <EventReader event={reading} close={() => setReading(null)} />}
       {adding && !sampleEntries && (
         <EventModal
           ctx={ctx}

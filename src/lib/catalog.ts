@@ -343,6 +343,7 @@ export const modules: Module[] = [
       f("owner", "ผู้รับผิดชอบ"),
       status(["planning", "confirmed", "running", "completed", "cancelled"]),
       f("notes", "รายละเอียด", "textarea"),
+      f("noteLayout", "ตำแหน่งไฟล์ในบันทึก", "textarea", false, { hidden: true }),
       // Set by the เพิ่มกิจกรรม pop-up on ภาพรวม (event-modal.tsx).
       f("category", "ประเภทกิจกรรม", "select", false, { options: ["ประชุม", "นัดลูกค้า", "อีเวนต์", "งานนอกสถานที่", "อื่นๆ"], hidden: true }),
       f("startTime", "เวลาเริ่ม", "text", false, { hidden: true }),

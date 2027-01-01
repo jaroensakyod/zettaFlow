@@ -4,9 +4,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Briefcase,
-  NotebookPen,
-  Maximize2,
-  Minimize2,
   CalendarDays,
   Check,
   Clock,
@@ -25,6 +22,8 @@ import {
 } from "lucide-react";
 import type { Context, Entity } from "@/lib/types";
 import { api, Modal } from "./shared";
+import { EventNotebook, type NoteBlock } from "./event-notebook";
+import { uploadFile } from "./platform";
 
 type PersonKind = "employees" | "customers" | "suppliers";
 export type Participant = { kind: PersonKind; id: string; name: string };
@@ -67,10 +66,10 @@ const search = (kind: string, q: string) =>
     .then((r: { rows: Entity[] }) => r.rows.filter((e) => nameOf(e)))
     .catch(() => [] as Entity[]);
 
-const notesLimit = 10_000;
-
 export function EventModal({ ctx, day, onClose, onSaved }: { ctx: Context; day: string; onClose: () => void; onSaved: () => void }) {
-  const notesInput = useRef<HTMLTextAreaElement>(null);
+  const created = useRef<Entity | null>(null);
+  const uploaded = useRef(new Map<File, string>());
+  const [progress, setProgress] = useState("");
   const [name, setName] = useState(""),
     [type, setType] = useState(types[0].key),
     [start, setStart] = useState(day),
@@ -79,7 +78,7 @@ export function EventModal({ ctx, day, onClose, onSaved }: { ctx: Context; day: 
     [t1, setT1] = useState("09:00"),
     [t2, setT2] = useState("10:00"),
     [location, setLocation] = useState(""),
-    [notes, setNotes] = useState(""),
+    [blocks, setBlocks] = useState<NoteBlock[]>([{text: ""}]),
     [writing, setWriting] = useState(false),
     [project, setProject] = useState<{ id: string; name: string } | null>(null),
     [who, setWho] = useState<Participant[]>([]),
@@ -129,39 +128,63 @@ export function EventModal({ ctx, day, onClose, onSaved }: { ctx: Context; day: 
     e.preventDefault();
     if (!name.trim()) { setWriting(false); return setError("ใส่ชื่อกิจกรรม"); }
     if (!allDay && start === end && t2 && t1 && t2 < t1) { setWriting(false); return setError("เวลาสิ้นสุดต้องไม่ก่อนเวลาเริ่ม"); }
+    setProgress("");
     setBusy(true);
     setError("");
     try {
-      await api("/entities/events", {
-        method: "POST",
-        body: {
-          data: {
-            name: name.trim(),
-            category: type,
-            startDate: start,
-            endDate: end && end >= start ? end : start,
-            startTime: allDay ? undefined : t1 || undefined,
-            endTime: allDay ? undefined : t2 || undefined,
-            projectId: project?.id,
-            participants: who.length ? who : undefined,
-            location: location.trim() || undefined,
-            notes: notes.trim() || undefined,
-            color: pick || undefined,
-            owner: ctx.user.name,
-            status: "planning",
-          },
-        },
-      });
+      const notes = blocks.map(b => b.text).join("");
+      const trimmed = notes.trim();
+      const data = {
+        name: name.trim(),
+        category: type,
+        startDate: start,
+        endDate: end && end >= start ? end : start,
+        startTime: allDay ? undefined : t1 || undefined,
+        endTime: allDay ? undefined : t2 || undefined,
+        projectId: project?.id,
+        participants: who.length ? who : undefined,
+        location: location.trim() || undefined,
+        notes: trimmed || undefined,
+        color: pick || undefined,
+        owner: ctx.user.name,
+        status: "planning",
+      };
+      // Keep the entity and successful uploads on retry, even if the final layout save failed.
+      const retry = !!created.current;
+      if (!created.current) created.current = await api("/entities/events", { method: "POST", body: { data } });
+      const event = created.current!;
+      if (blocks.length > 1 || retry) {
+        const positions: [string, number][] = [];
+        let offset = notes.trimStart().length - notes.length;
+        for (const block of blocks) {
+          if (block.file) {
+            setProgress("กำลังแนบ " + (positions.length + 1) + "/" + (blocks.length - 1));
+            const id = uploaded.current.get(block.file) || await uploadFile(block.file, event.department, event.id);
+            uploaded.current.set(block.file, id);
+            positions.push([id, Math.max(0, Math.min(offset, trimmed.length))]);
+          }
+          offset += block.text.length;
+        }
+        await api("/entities/events/" + event.id, {
+          method: "PATCH",
+          body: { version: event.version, data: { ...data, noteLayout: JSON.stringify(positions) } },
+        });
+      }
       onSaved();
     } catch (err) {
-      setError((err as Error).message);
+      setError((created.current ? "บันทึกกิจกรรมแล้ว แต่แนบไฟล์ไม่ครบ กดลองอีกครั้งเพื่อทำต่อ · " : "") + (err as Error).message);
       setBusy(false);
     }
   }
 
+  function close() {
+    if (busy) return;
+    if (created.current) onSaved();
+    else onClose();
+  }
   return (
-    <Modal title="เพิ่มกิจกรรม" onClose={onClose} className="ev-modal">
-      <form onSubmit={save} style={{ "--ev": color } as React.CSSProperties}>
+    <Modal title="เพิ่มกิจกรรม" onClose={close} className="ev-modal">
+      <form onSubmit={save} onKeyDown={(e) => { if (busy && e.key === "Escape") e.preventDefault(); }} style={{ "--ev": color } as React.CSSProperties}>
         <fieldset disabled={busy} className="ev-fs">
         <div className="ev-body" data-writing={writing}>
           <div className="ev-editor">
@@ -185,20 +208,7 @@ export function EventModal({ ctx, day, onClose, onSaved }: { ctx: Context; day: 
 
           <ColorPicker value={pick} auto={types.find((t) => t.key === type)?.color || "#7c3aed"} onChange={setPick} />
 
-          <section className="ev-notes">
-            <div className="ev-note-head">
-              <label htmlFor="event-details"><NotebookPen size={17} /> รายละเอียดกิจกรรม</label>
-              <span>{notes.length.toLocaleString("en-US")} / {notesLimit.toLocaleString("en-US")}</span>
-              <button type="button" aria-pressed={writing} onClick={() => {
-                setWriting(!writing);
-                notesInput.current?.focus();
-              }}>
-                {writing ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-                {writing ? "ย่อ" : "ขยาย"}
-              </button>
-            </div>
-            <textarea ref={notesInput} id="event-details" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={notesLimit} placeholder="เขียนวาระ สิ่งที่ต้องเตรียม หรือบันทึกเพิ่มเติม…" />
-          </section>
+          <EventNotebook blocks={blocks} change={setBlocks} writing={writing} expand={setWriting} uploaded={uploaded.current} />
           </div>
           <div className="ev-settings">
           <section className="ev-sec">
@@ -376,12 +386,12 @@ export function EventModal({ ctx, day, onClose, onSaved }: { ctx: Context; day: 
               <Clock size={14} /> {t1}–{t2}
             </span>
           )}
-          <button type="button" className="secondary" onClick={onClose}>
-            ยกเลิก
+          <button type="button" className="secondary" disabled={busy} onClick={close}>
+            {created.current ? "ปิด" : "ยกเลิก"}
           </button>
           <button className="primary ev-save" disabled={busy}>
             {busy ? <LoaderCircle className="spin" size={15} /> : <Check size={15} />}
-            {busy ? "กำลังบันทึก…" : "บันทึกกิจกรรม"}
+            {busy ? progress || "กำลังบันทึก…" : created.current ? "ลองอีกครั้ง" : "บันทึกกิจกรรม"}
           </button>
         </div>
       </form>

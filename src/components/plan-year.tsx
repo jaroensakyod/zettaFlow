@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, CloudRain, Flag, Handshake, Layers, ListTodo
 import type { Context, Entity } from "@/lib/types";
 import { api } from "./shared";
 import { ColorPicker, EventModal } from "./event-modal";
+import { EventReader } from "./event-notebook";
 import { PlanMonth, PlanYearBars, barColor } from "./plan-month";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -91,6 +92,7 @@ export function PlanYear({
     [picked, setPicked] = useState(today),
     [rows, setRows] = useState<Entity[] | null>(null),
     [adding, setAdding] = useState(false),
+    [reading, setReading] = useState<Entity | null>(null),
     [reload, setReload] = useState(0),
     // The item whose colour is being changed in the side panel.
     [recolor, setRecolor] = useState(""),
@@ -132,14 +134,14 @@ export function PlanYear({
     }
   }
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && !adding && onClose();
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && !adding && !reading && onClose();
     window.addEventListener("keydown", esc);
     document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", esc);
       document.body.style.overflow = "";
     };
-  }, [onClose, adding]);
+  }, [onClose, adding, reading]);
   useEffect(() => {
     let live = true;
     setRows(null);
@@ -348,7 +350,7 @@ export function PlanYear({
                     <div className="py-item">
                       <k.icon size={15} />
                       <span>
-                        <b>{String(e.data.name)}</b>
+                        {e.kind === "events" && !sampleEntries ? <button type="button" className="ev-open-note" onClick={() => setReading(e)}>{String(e.data.name)} · ดูบันทึก</button> : <b>{String(e.data.name)}</b>}
                         <small>
                           {k.label}
                           {timeOf(e) && " · " + timeOf(e) + (e.data.endTime ? "–" + String(e.data.endTime).slice(0, 5) : "")}
@@ -390,6 +392,7 @@ export function PlanYear({
           </section>
         </aside>
       </div>
+      {reading && <EventReader event={reading} close={() => setReading(null)} />}
       {adding && (
         <EventModal
           ctx={ctx}
