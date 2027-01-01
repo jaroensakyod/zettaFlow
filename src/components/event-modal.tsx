@@ -1,10 +1,12 @@
 "use client";
 // เพิ่มกิจกรรม (calendar on ภาพรวม): type, date and time, the project it belongs to, and who takes part —
 // employees, customers or suppliers, picked from the company's own lists.
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Briefcase,
-  Building2,
+  NotebookPen,
+  Maximize2,
+  Minimize2,
   CalendarDays,
   Check,
   Clock,
@@ -65,7 +67,10 @@ const search = (kind: string, q: string) =>
     .then((r: { rows: Entity[] }) => r.rows.filter((e) => nameOf(e)))
     .catch(() => [] as Entity[]);
 
+const notesLimit = 10_000;
+
 export function EventModal({ ctx, day, onClose, onSaved }: { ctx: Context; day: string; onClose: () => void; onSaved: () => void }) {
+  const notesInput = useRef<HTMLTextAreaElement>(null);
   const [name, setName] = useState(""),
     [type, setType] = useState(types[0].key),
     [start, setStart] = useState(day),
@@ -75,6 +80,7 @@ export function EventModal({ ctx, day, onClose, onSaved }: { ctx: Context; day: 
     [t2, setT2] = useState("10:00"),
     [location, setLocation] = useState(""),
     [notes, setNotes] = useState(""),
+    [writing, setWriting] = useState(false),
     [project, setProject] = useState<{ id: string; name: string } | null>(null),
     [who, setWho] = useState<Participant[]>([]),
     [busy, setBusy] = useState(false),
@@ -121,8 +127,8 @@ export function EventModal({ ctx, day, onClose, onSaved }: { ctx: Context; day: 
   const color = pick || types.find((t) => t.key === type)?.color || "#7c3aed";
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return setError("ใส่ชื่อกิจกรรม");
-    if (!allDay && start === end && t2 && t1 && t2 < t1) return setError("เวลาสิ้นสุดต้องไม่ก่อนเวลาเริ่ม");
+    if (!name.trim()) { setWriting(false); return setError("ใส่ชื่อกิจกรรม"); }
+    if (!allDay && start === end && t2 && t1 && t2 < t1) { setWriting(false); return setError("เวลาสิ้นสุดต้องไม่ก่อนเวลาเริ่ม"); }
     setBusy(true);
     setError("");
     try {
@@ -157,7 +163,8 @@ export function EventModal({ ctx, day, onClose, onSaved }: { ctx: Context; day: 
     <Modal title="เพิ่มกิจกรรม" onClose={onClose} className="ev-modal">
       <form onSubmit={save} style={{ "--ev": color } as React.CSSProperties}>
         <fieldset disabled={busy} className="ev-fs">
-        <div className="ev-body">
+        <div className="ev-body" data-writing={writing}>
+          <div className="ev-editor">
           <input className="ev-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoFocus placeholder="ชื่อกิจกรรม เช่น ประชุมทีมการตลาด" aria-label="ชื่อกิจกรรม" />
 
           <div className="ev-types" role="radiogroup" aria-label="ประเภทกิจกรรม">
@@ -178,6 +185,22 @@ export function EventModal({ ctx, day, onClose, onSaved }: { ctx: Context; day: 
 
           <ColorPicker value={pick} auto={types.find((t) => t.key === type)?.color || "#7c3aed"} onChange={setPick} />
 
+          <section className="ev-notes">
+            <div className="ev-note-head">
+              <label htmlFor="event-details"><NotebookPen size={17} /> รายละเอียดกิจกรรม</label>
+              <span>{notes.length.toLocaleString("en-US")} / {notesLimit.toLocaleString("en-US")}</span>
+              <button type="button" aria-pressed={writing} onClick={() => {
+                setWriting(!writing);
+                notesInput.current?.focus();
+              }}>
+                {writing ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                {writing ? "ย่อ" : "ขยาย"}
+              </button>
+            </div>
+            <textarea ref={notesInput} id="event-details" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={notesLimit} placeholder="เขียนวาระ สิ่งที่ต้องเตรียม หรือบันทึกเพิ่มเติม…" />
+          </section>
+          </div>
+          <div className="ev-settings">
           <section className="ev-sec">
             <h3>
               <CalendarDays size={15} /> วันและเวลา
@@ -220,7 +243,13 @@ export function EventModal({ ctx, day, onClose, onSaved }: { ctx: Context; day: 
             )}
           </section>
 
-          <section className="ev-sec">
+          <section className="ev-sec ev-links">
+            <label className="ev-field">
+              <span>
+                <MapPin size={14} /> สถานที่
+              </span>
+              <input value={location} onChange={(e) => setLocation(e.target.value)} maxLength={200} placeholder="เช่น ห้องประชุม 2 หรือ ออนไลน์ (Zoom)" />
+            </label>
             <h3>
               <Layers size={15} /> โปรเจกต์ <small>ไม่บังคับ</small>
             </h3>
@@ -333,20 +362,7 @@ export function EventModal({ ctx, day, onClose, onSaved }: { ctx: Context; day: 
             </div>
           </section>
 
-          <section className="ev-sec ev-two">
-            <label className="ev-field">
-              <span>
-                <MapPin size={14} /> สถานที่
-              </span>
-              <input value={location} onChange={(e) => setLocation(e.target.value)} maxLength={200} placeholder="เช่น ห้องประชุม 2 หรือ ออนไลน์ (Zoom)" />
-            </label>
-            <label className="ev-field">
-              <span>
-                <Building2 size={14} /> รายละเอียด
-              </span>
-              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={2000} placeholder="วาระ สิ่งที่ต้องเตรียม" />
-            </label>
-          </section>
+          </div>
         </div>
         </fieldset>
         {error && (
