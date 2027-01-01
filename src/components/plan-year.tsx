@@ -4,7 +4,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, CloudRain, Flag, Handshake, Layers, ListTodo, Plus, Snowflake, Sparkles, Sun, X, CalendarDays, type LucideIcon } from "lucide-react";
 import type { Context, Entity } from "@/lib/types";
-import { api } from "./shared";
+import { matchingNotes } from "@/lib/planner-link";
+import { api, Modal } from "./shared";
 import { ColorPicker, EventModal } from "./event-modal";
 import { EventReader } from "./event-notebook";
 import { PlanMonth, PlanYearBars, barColor } from "./plan-month";
@@ -79,6 +80,7 @@ export type PlannerView = "bars" | "year" | "month";
 export function PlanYear({
   initialView = "month",
   initialDay,
+  recordPath,
   ctx,
   today,
   onClose,
@@ -87,6 +89,7 @@ export function PlanYear({
 }: {
   initialView?: PlannerView;
   initialDay?: string;
+  recordPath?: string;
   ctx: Context;
   today: string;
   onClose: () => void;
@@ -107,6 +110,40 @@ export function PlanYear({
     // รายปี (task bars along every month), 12 เดือน (small calendars) or รายเดือน (one big month)
     [view, setView] = useState<PlannerView>(initialView),
     [vm, setVm] = useState(Number(day.slice(5, 7)));
+  const [loadedYear, setLoadedYear] = useState<number>();
+  const [linkedTask, setLinkedTask] = useState<Entity | null>(null);
+  const [choices, setChoices] = useState<Entity[]>([]);
+  const [linkError, setLinkError] = useState("");
+  useEffect(() => {
+    if (!recordPath) return;
+    let live = true;
+    api("/entities/" + recordPath).then(({ rows }: { rows: Entity[] }) => {
+      if (!live) return;
+      const record = rows[0];
+      if (!record) {
+        setLinkError("ไม่พบรายการนี้ หรือคุณไม่มีสิทธิ์เปิดดู");
+        return;
+      }
+      const date = String(record.data.startDate || record.data.dueDate || "");
+      if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        setYear(Number(date.slice(0, 4)));
+        setVm(Number(date.slice(5, 7)));
+        setPicked(date);
+      }
+      if (record.kind === "events" || !date) setReading(record);
+      else setLinkedTask(record);
+    }).catch(() => { if (live) setLinkError("โหลดบันทึกไม่สำเร็จ กรุณาลองอีกครั้ง"); });
+    return () => { live = false; };
+  }, [recordPath]);
+
+  useEffect(() => {
+    if (!linkedTask || !rows || loadedYear !== year) return;
+    const matches = matchingNotes(linkedTask, rows);
+    if (matches.length > 1) setChoices(matches);
+    else setReading(matches[0] || linkedTask);
+    setLinkedTask(null);
+  }, [linkedTask, rows, loadedYear, year]);
+
   const openMonth = (m: number) => {
     setVm(m);
     setView("month");
@@ -141,14 +178,14 @@ export function PlanYear({
     }
   }
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && !adding && !reading && onClose();
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && !adding && !reading && !choices.length && !linkError && onClose();
     window.addEventListener("keydown", esc);
     document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", esc);
       document.body.style.overflow = "";
     };
-  }, [onClose, adding, reading]);
+  }, [onClose, adding, reading, choices, linkError]);
   useEffect(() => {
     let live = true;
     setRows(null);
@@ -160,6 +197,7 @@ export function PlanYear({
       if (!live) return;
       const seen = new Map<string, Entity>();
       for (const e of lists.flat()) seen.set(e.id, e);
+      setLoadedYear(year);
       setRows([...seen.values()]);
     });
     return () => {
@@ -399,6 +437,16 @@ export function PlanYear({
           </section>
         </aside>
       </div>
+      {linkError && <Modal title="เปิดบันทึกไม่ได้" onClose={() => setLinkError("")}>{linkError}</Modal>}
+      {!!choices.length && (
+        <Modal title="เลือกกิจกรรมที่ต้องการอ่าน" onClose={() => setChoices([])}>
+          {choices.map(e => <button type="button" className="flow-card" key={e.id}
+            onClick={() => { setChoices([]); setReading(e); }}>
+            <strong>{timeOf(e)} {String(e.data.name)}</strong>
+            <small>{[e.data.location, e.data.owner, String(e.data.notes || "").slice(0, 100)].filter(Boolean).join(" · ")}</small>
+          </button>)}
+        </Modal>
+      )}
       {reading && <EventReader event={reading} close={() => setReading(null)} />}
       {adding && (
         <EventModal

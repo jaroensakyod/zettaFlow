@@ -9,6 +9,7 @@ import {
   Maximize2,
   Minimize2,
 } from "lucide-react";
+import { statusLabels } from "@/lib/catalog";
 import { api, Modal } from "./shared";
 import type { Attachment, Entity } from "@/lib/types";
 
@@ -216,6 +217,9 @@ export function EventReader({
   return (
     <Modal title="รายละเอียดกิจกรรม" className="ev-reader" onClose={close}>
       <h3>{String(event.data.name)}</h3>
+      {event.kind === "tasks" && (
+        <p>{[event.data.department, event.data.assignee, statusLabels[String(event.data.status)], event.data.dueDate || "ไม่ระบุวัน"].filter(Boolean).join(" · ")}</p>
+      )}
       <div className="ev-read-body">
         {parts}
         {error ||

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Paperclip, Send, X, Check, FileText, ArrowRight, Mic, Square, Volume2, VolumeX, Trash2, MessageSquareHeart, MessageCircle } from "lucide-react";
 import { departmentNames } from "@/lib/catalog";
 import type { FlowAction, FlowCard } from "@/lib/flow";
+import { agendaDestination } from "@/lib/planner-link";
 import type { TaskDraft } from "@/lib/flow-intent";
 import type { Context } from "@/lib/types";
 import { api } from "./shared";
@@ -561,11 +562,11 @@ export function FlowAssistant({
                       if (!c.view) return;
                       setOpen(false);
                       try { sessionStorage.setItem(STORE + "-open", "0"); } catch {}
-                      navigate(c.view);
+                      navigate(agendaDestination(c.view));
                     }}>
                       <strong>{c.title}</strong>
                       <small>{c.sub}</small>
-                      {c.view?.includes("?") && <b style={{ color: "var(--accent)", fontSize: 13 }}>เปิดบันทึกต้นฉบับ →</b>}
+                      {c.view?.includes("?") && <b style={{ color: "var(--accent)", fontSize: 13 }}>{agendaDestination(c.view).startsWith("dashboard?planner=") ? "ดูรายละเอียดในปฏิทิน" : "เปิดบันทึกต้นฉบับ"} →</b>}
                     </button>
                   ))}
                   {m.actions.map((a, i) =>

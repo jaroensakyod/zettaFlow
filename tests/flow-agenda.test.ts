@@ -1,3 +1,4 @@
+import { agendaDestination, matchingNotes } from "../src/lib/planner-link";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { agendaQuery, agendaResult } from "../src/lib/flow-agenda";
@@ -37,7 +38,7 @@ test("Thai questions and corrections retrieve the original, no draft", () => {
     assert.deepEqual(result.actions, []);
     assert.deepEqual(
       result.cards.map((c) => c.view),
-      ["events?record=ep"],
+      ["dashboard?planner=month&events=ep&day=2027-01-02"],
     );
     assert.match(result.cards[0].sub, /09:00.*สตูดิโอ.*ถ่ายคอนเทนต์/);
   }
@@ -73,4 +74,49 @@ test("explicit commands and finance still route normally", () => {
     agendaQuery("แล้วพรุ่งนี้ล่ะ", today, "วันนี้มีงานอะไรบ้าง")?.from,
     "2027-01-03",
   );
+});
+
+test("chat tasks point to the same day's unique planner note, including old chat links", () => {
+  const task = row("t", "tasks", {
+    name: "ถ่าย คอนเทนต์ EP.01 — คลิป",
+    dueDate: today,
+    notes: "เวลา 09:00 น.",
+  });
+  const event = row("e", "events", {
+    name: "ถ่ายคอนเทนต์ EP.01 - คลิป",
+    startDate: today,
+    startTime: "09:00",
+  });
+  const later = row("pm", "events", { ...event.data, startTime: "13:00" });
+  const rows = [
+    task,
+    later,
+    event,
+    { ...event, id: "other", company_id: "other" },
+    { ...event, id: "deleted", archived_at: today },
+    row("y", "events", { ...event.data, startDate: "2027-01-01" }),
+  ];
+  assert.deepEqual(matchingNotes(task, rows), [event]);
+  const result = agendaResult(
+    [task, later, event],
+    agendaQuery("วันนี้มีงานอะไรบ้าง", today)!,
+  );
+  assert.equal(
+    result.cards.find((c) => c.title === task.data.name)?.view,
+    "dashboard?planner=month&events=e&day=" + today,
+  );
+  assert.equal(
+    agendaDestination("tasks?record=t"),
+    "dashboard?planner=month&tasks=t",
+  );
+  assert.equal(
+    agendaDestination("events?record=e"),
+    "dashboard?planner=month&events=e",
+  );
+  assert.equal(agendaDestination("projects?id=p"), "projects?id=p");
+  assert.equal(
+    matchingNotes(task, [event, { ...event, id: "also" }]).length,
+    2,
+  );
+  assert.deepEqual(matchingNotes(task, [later]), []);
 });

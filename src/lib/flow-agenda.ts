@@ -1,3 +1,4 @@
+import { matchingNotes, plannerLink } from "./planner-link";
 import { statusLabels } from "./catalog";
 import { addDays, parseDue } from "./flow-intent";
 import type { Entity } from "./types";
@@ -93,8 +94,16 @@ export function agendaResult(
   query: NonNullable<ReturnType<typeof agendaQuery>>,
 ) {
   const { from, to, mode, today } = query;
+  const events = new Map<string, Entity[]>();
+  for (const row of rows) {
+    if (row.kind !== "events") continue;
+    const date = String(row.data.startDate);
+    if (!events.has(date)) events.set(date, []);
+    events.get(date)!.push(row);
+  }
   const items = rows
-    .flatMap(({ kind, id, data: d, archived_at }) => {
+    .flatMap((row) => {
+      const { kind, id, data: d, archived_at } = row;
       if (archived_at || !agendaKinds.includes(kind)) return [];
       const start = String(
         d.startDate || d.dueDate || d.publishDate || d.date || d.endDate || "",
@@ -135,10 +144,16 @@ export function agendaResult(
       ]
         .filter(Boolean)
         .join(" · ");
+      const notesForTask =
+        kind === "tasks" ? matchingNotes(row, events.get(start) || []) : [];
       const view =
-        kind +
-        (kind === "projects" ? "?id=" : "?record=") +
-        encodeURIComponent(id);
+        notesForTask.length === 1
+          ? plannerLink("events", notesForTask[0].id, start)
+          : kind === "events" || kind === "tasks"
+            ? plannerLink(kind, id, start)
+            : kind +
+              (kind === "projects" ? "?id=" : "?record=") +
+              encodeURIComponent(id);
       return [
         {
           key: (start || "9999") + time,

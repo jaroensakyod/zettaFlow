@@ -909,6 +909,10 @@ function CalendarCard({
   const mode = params.get("planner");
   const planner = mode === "month" || mode === "year" || mode === "bars" ? mode : null;
   const day = params.get("day") || "";
+  const eventId = planner && params.get("events");
+  const taskId = planner && params.get("tasks");
+  const recordPath = eventId ? "events?record=" + encodeURIComponent(eventId)
+    : taskId ? "tasks?record=" + encodeURIComponent(taskId) : "";
   const initialDay = /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0, 10) === day ? day : undefined;
   const [month, setMonth] = useState(selected.slice(0, 7)),
     [realEntries, setEntries] = useState<Entity[]>([]),
@@ -1054,7 +1058,8 @@ function CalendarCard({
           otherwise keep PlanYear to the drawer's width instead of the whole screen. */}
       {(planYear || (planner && typeof document !== "undefined")) &&
         createPortal(
-          <PlanYear key={planner + day} ctx={ctx} today={today} sampleEntries={sampleEntries}
+          <PlanYear key={planner + day + recordPath} ctx={ctx} today={today} sampleEntries={recordPath ? undefined : sampleEntries}
+            recordPath={recordPath}
             initialView={planner || "month"} initialDay={planner ? initialDay : undefined}
             onClose={() => {
               setPlanYear(false);
