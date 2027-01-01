@@ -32,6 +32,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Context } from "@/lib/types";
+import { assistantStyle } from "@/lib/assistant-style";
+import { VoicePreview } from "./voice-preview";
 import { portraitFor } from "@/lib/portraits";
 import type { ShopItem, PurchaseRow } from "@/lib/app-shop";
 import { departmentMenu, departmentLocked, PACKAGE_DEPARTMENTS, SHOP_DEPARTMENTS, type DepartmentMenu } from "@/lib/departments";
@@ -531,15 +533,6 @@ function BuyDialog({ ctx, data, buying, onClose, notify }: { ctx: Context; data:
   );
 }
 
-const greeting = (i: Item) =>
-  portraitFor(i.id) ? `สวัสดี ยินดีต้อนรับ วันนี้ให้${i.name}ช่วยเรื่องอะไรดี` :
-  i.id === "siri_style" || i.id === "neo_anime" || i.id === "mochi_cat"
-    ? "สวัสดีค่ะ วันนี้มีเอกสารรออนุมัติ 3 รายการ ให้ช่วยสรุปไหมคะ?"
-    : i.id === "elitebot"
-      ? "ตรวจพบเอกสารรออนุมัติ 3 รายการ ต้องการสรุปหรือไม่"
-      : i.id === "flow_dragon"
-        ? "ลุยกันเลย! วันนี้มีงานรออนุมัติ 3 รายการนะ"
-        : "สวัสดีครับ วันนี้มีเอกสารรออนุมัติ 3 รายการ ให้ช่วยสรุปไหมครับ?";
 function PreviewDialog({
   item,
   onClose,
@@ -555,6 +548,7 @@ function PreviewDialog({
   onTry?: () => void;
   canUse: boolean;
 }) {
+  const personality = assistantStyle(item.id);
   return (
     <Modal title={"ตัวอย่าง " + item.name} onClose={onClose}>
       <div className={"as-preview as-preview-" + item.kind}>
@@ -562,15 +556,14 @@ function PreviewDialog({
           <div className="as-preview-char">
             <CharacterArt id={item.id} size={170} />
             <div>
-              <small className="muted">{item.subtitle}</small>
-              <p>{item.description}</p>
-              <p>
-                <b>บุคลิก/น้ำเสียง:</b> {item.voice}
-              </p>
+              <strong className="ef-style">{personality.label}</strong>
+              <p>{personality.manner}</p>
               <div className="as-bubble">
                 <CharacterArt id={item.id} size={34} />
-                <span>{greeting(item)}</span>
+                <span>{personality.greeting}</span>
               </div>
+              <VoicePreview id={item.id} />
+              <small className="muted">ทุกตัวช่วยงานได้เท่ากันตามแพ็กเกจและสิทธิ์ของคุณ</small>
             </div>
           </div>
         )}
@@ -699,6 +692,7 @@ function CharacterCard({ item, a, admin }: { item: Item; a: Actions; admin?: Rea
         </button>
       </div>
       <b>{item.name}</b>
+      <small className="ef-style">{assistantStyle(item.id).label}</small>
       {admin || (
         <>
           {item.price_coins ? coin(item.price_coins) : <span className="as-price free">ฟรี</span>}
@@ -940,7 +934,10 @@ function Storefront({ data, tab, go, navigate, actions, openDept, topup, error, 
     return () => wide.removeEventListener("change", sync);
   }, []);
   const visible = (kind: ShopTab) => tab === "rec" || tab === "all" || tab === kind;
-  const items = (data?.items || []).filter(i => match([i.name, i.subtitle, i.description, ...i.features]));
+  const items = (data?.items || []).filter(i => {
+    const p = i.kind === "character" ? assistantStyle(i.id) : null;
+    return match([i.name, i.subtitle, i.description, ...i.features, p?.label || "", p?.manner || ""]);
+  });
   const characters = visible("characters") ? items.filter(i => i.kind === "character") : [];
   const chars = characters.filter(i => tab !== "characters" || style === "ทั้งหมด" ||
     (style === "สมจริง" ? !!portraitFor(i.id) : !portraitFor(i.id)));
@@ -971,7 +968,7 @@ function Storefront({ data, tab, go, navigate, actions, openDept, topup, error, 
     </div>
     {tab !== "history" && <label className="sm-search">
       <Search size={18}/>
-      <input type="search" aria-label="ค้นหาใน App Shop" placeholder={tab === "rec" || tab === "all" ? "ค้นหาแผนก ผู้ช่วย AI ธีม หรือระบบ" : "ค้นหาในหมวด" + current?.[1]}
+      <input type="search" aria-label="ค้นหาใน App Shop" placeholder={tab === "characters" ? "ค้นหาชื่อหรือบุคลิก เช่น เพื่อน แฟน ทางการ" : tab === "rec" || tab === "all" ? "ค้นหาแผนก ผู้ช่วย AI ธีม หรือระบบ" : "ค้นหาในหมวด" + current?.[1]}
         value={query} onChange={e => setQuery(e.target.value)}/>
     </label>}
     <nav className="sm-cats" aria-label="หมวด App Shop">

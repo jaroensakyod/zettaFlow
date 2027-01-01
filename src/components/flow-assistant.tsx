@@ -10,7 +10,8 @@ import { uploadFile } from "./platform";
 import { deptLabels } from "./home-dashboard";
 import { FlowMascot, type FlowAct, type FlowMood } from "./mascot";
 import { useActiveCharacter } from "./theme-apply";
-import { portraitFor } from "@/lib/portraits";
+import { assistantStyle, styledLine } from "@/lib/assistant-style";
+import { speakLine } from "@/lib/assistant-voice";
 import { CharacterArt } from "./app-shop";
 
 // Browser speech APIs (Chrome / Edge / Safari). Minimal typing: not every TS DOM lib ships these.
@@ -31,7 +32,7 @@ const recognitionClass = () =>
     : ((window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition })
         .SpeechRecognition ||
       (window as unknown as { webkitSpeechRecognition?: new () => Recognition }).webkitSpeechRecognition);
-const thaiVoice = () => speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith("th"));
+
 
 type Msg =
   | { id: number; from: "me"; text: string; file?: string }
@@ -58,8 +59,14 @@ export function FlowAssistant({
   notify: (s: string) => void;
 }) {
   const character = useActiveCharacter();
-  const portrait = portraitFor(character);
-  const assistantName = portrait?.name ?? "น้องโฟลว์";
+  const [rough, setRough] = useState(false);
+  const personality = assistantStyle(character, rough);
+  const assistantName = personality.name;
+  useEffect(() => {
+    setRough(false);
+    setSpeaking(false);
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+  }, [character]);
   const [open, setOpen] = useState(false),
     // Read lazily: the panel starts closed, so this never changes the server-rendered markup.
     [messages, setMessages] = useState<Msg[]>(load),
@@ -144,6 +151,8 @@ export function FlowAssistant({
       sessionStorage.setItem(STORE + "-open", open ? "1" : "0");
     } catch {}
     if (!open) {
+      setRough(false);
+      setSpeaking(false);
       recRef.current?.abort();
       if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
       return;
@@ -239,23 +248,16 @@ export function FlowAssistant({
       cancelAnimationFrame(frame);
     };
   }, []);
-  const push = (m: NewMsg) => setMessages((list) => [...list, { ...m, id: Date.now() + Math.random() } as Msg]);
+  const push = (m: NewMsg) => {
+    const text = m.from === "bot" ? styledLine(personality, m.text) : m.text;
+    setMessages((list) => [...list, { ...m, text, id: Date.now() + Math.random() }]);
+  };
   const markDone = (id: number, key: string) =>
     setMessages((list) =>
       list.map((m) => (m.id === id && m.from === "bot" ? { ...m, done: [...(m.done || []), key] } : m)),
     );
   const speak = (line: string, force = false) => {
-    if ((!voiceOn && !force) || typeof speechSynthesis === "undefined") return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(line.replace(/[*#•]/g, "").slice(0, 400));
-    u.lang = "th-TH";
-    const v = thaiVoice();
-    if (v) u.voice = v;
-    u.rate = 1.05;
-    u.pitch = 1.25;
-    u.onstart = () => setSpeaking(true);
-    u.onend = u.onerror = () => setSpeaking(false);
-    speechSynthesis.speak(u);
+    if (voiceOn || force) speakLine(character, personality, line, setSpeaking, notify);
   };
   const toggleVoice = () => {
     const next = !voiceOn;
@@ -263,13 +265,16 @@ export function FlowAssistant({
     try {
       localStorage.setItem(STORE + "-voice", next ? "1" : "0");
     } catch {}
-    if (!next) speechSynthesis.cancel();
+    if (!next) {
+      if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+      setSpeaking(false);
+    } else speak(personality.greeting, true);
   };
   const listen = () => {
     if (listening) return recRef.current?.stop();
     const Rec = recognitionClass();
     if (!Rec) return notify("เบราว์เซอร์นี้ยังไม่รองรับการพูด ลองใช้ Chrome หรือ Edge");
-    speechSynthesis.cancel();
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
     const rec = new Rec();
     rec.lang = "th-TH";
     rec.interimResults = true;
@@ -324,7 +329,7 @@ export function FlowAssistant({
       } else {
         // Recent turns let follow-ups like "ใคร" or "แล้วอันนี้ล่ะ" make sense.
         const history = messages.slice(-10).map((m) => ({ from: m.from, text: m.text.slice(0, 1500) }));
-        reply = await api("/flow", { method: "POST", body: { message, history } });
+        reply = await api("/flow", { method: "POST", body: { message, history, rough: personality.familiar } });
       }
       const auto = reply.actions.find((a) => a.type === "open" && a.auto);
       const botId = Date.now() + Math.random();
@@ -355,12 +360,12 @@ export function FlowAssistant({
   };
   const mood: FlowMood = listening ? "listening" : busy ? "thinking" : speaking ? "talking" : "idle",
     status = listening
-      ? "กำลังฟัง… พูดได้เลยค่ะ"
+      ? "กำลังฟัง… พูดได้เลย"
       : busy
         ? "กำลังคิด…"
         : speaking
           ? "กำลังพูด…"
-          : "พร้อมช่วยงาน · เห็นเฉพาะข้อมูลที่คุณมีสิทธิ์";
+          : personality.label;
   // Phones and tablets: a round picture beside every message, the same size on both sides (hidden on desktop).
   const logo = ctx.company.profile.logo ? String(ctx.company.profile.logo) : "";
   const meAv = (
@@ -382,8 +387,8 @@ export function FlowAssistant({
               <button aria-label="ปิดคำทักทาย" onClick={() => setHello(false)}>
                 <X size={12} />
               </button>
-              <strong>{portrait ? "สวัสดี ยินดีช่วยงานคุณ" : "สวัสดีค่ะ น้องโฟลว์เอง"}</strong>
-              <span>ถามเรื่องงาน เอกสาร หรือให้เปิดหน้าไหนก็ได้นะคะ</span>
+              <strong>{assistantName} · {personality.label}</strong>
+              <span>{personality.greeting}</span>
             </div>
           )}
           <button
@@ -397,7 +402,7 @@ export function FlowAssistant({
               setHello(false);
             }}
           >
-            {portrait ? <CharacterArt id={character} size={76} framed={false} /> : <FlowMascot size={84} animated mood="idle" act={act} />}
+            {character !== "nong_flow" ? <CharacterArt id={character} size={76} framed={false} /> : <FlowMascot size={84} animated mood="idle" act={act} />}
             <span className="flow-fab-shadow" />
           </button>
         </div>
@@ -444,6 +449,12 @@ export function FlowAssistant({
               <X size={18} />
             </button>
           </header>
+          {character === "portrait_kai" && (
+            <label className="ef-familiar">
+              <input type="checkbox" checked={rough} onChange={e => setRough(e.target.checked)} />
+              เพื่อนซี้ · ใช้กู–มึงและคำหยาบในแชตนี้
+            </label>
+          )}
           <div
             className="flow-list"
             ref={listRef}
@@ -458,11 +469,11 @@ export function FlowAssistant({
           >
             {!messages.length && (
               <div className="flow-empty">
-                {portrait ? <CharacterArt id={character} size={110} framed={false} /> : <FlowMascot size={120} animated mood={mood === "idle" ? "happy" : mood} />}
-                <strong>วันนี้ให้{assistantName}ช่วยอะไรดี?</strong>
+                {character !== "nong_flow" ? <CharacterArt id={character} size={110} framed={false} /> : <FlowMascot size={120} animated mood={mood === "idle" ? "happy" : mood} />}
+                <strong>{personality.greeting}</strong>
                 <span>พิมพ์หรือกดไมค์คุยได้เลย ถามงานค้าง ใบแจ้งหนี้ สต็อก ยอดขาย สั่งสร้างงาน หรือแนบเอกสารให้สรุปก็ได้</span>
                 <span className="flow-empty-fb">
-                  <MessageSquareHeart size={15} /> เจอปัญหา หรืออยากให้ EliteFlow มีอะไรเพิ่ม บอก{assistantName}ได้เลย เราจะส่งต่อให้ทีมพัฒนาค่ะ
+                  <MessageSquareHeart size={15} /> เจอปัญหา หรืออยากให้ EliteFlow มีอะไรเพิ่ม บอก{assistantName}ได้เลย เราจะส่งต่อให้ทีมพัฒนา
                 </span>
               </div>
             )}
@@ -632,7 +643,7 @@ export function FlowAssistant({
                 id="flow-text"
                 ref={inputRef}
                 maxLength={1500}
-                placeholder={listening ? "กำลังฟัง… พูดได้เลยค่ะ" : "พิมพ์ หรือกดไมค์คุยกับ" + assistantName + "…"}
+                placeholder={listening ? "กำลังฟัง… พูดได้เลย" : "พิมพ์ หรือกดไมค์คุยกับ" + assistantName + "…"}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
               />
