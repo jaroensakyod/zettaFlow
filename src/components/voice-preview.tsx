@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Volume2, Square } from "lucide-react";
 import { assistantStyle } from "@/lib/assistant-style";
 import {
+  stopVoice,
   savedVoice,
   speakLine,
   thaiVoices,
@@ -16,7 +17,7 @@ export function VoicePreview({ id }: { id: string }) {
   const [error, setError] = useState("");
   const p = assistantStyle(id);
   useEffect(() => {
-    if (typeof speechSynthesis === "undefined") return;
+    if (typeof speechSynthesis === "undefined") return stopVoice;
     const update = () => {
       const list = thaiVoices();
       setVoices(list);
@@ -26,7 +27,7 @@ export function VoicePreview({ id }: { id: string }) {
     speechSynthesis.addEventListener("voiceschanged", update);
     return () => {
       speechSynthesis.removeEventListener("voiceschanged", update);
-      speechSynthesis.cancel();
+      stopVoice();
     };
   }, [id]);
   return (
@@ -36,7 +37,7 @@ export function VoicePreview({ id }: { id: string }) {
           aria-label="เสียงภาษาไทยสำหรับตัวละครนี้"
           value={selected}
           onChange={(e) => {
-            speechSynthesis.cancel();
+            stopVoice();
             setPlaying(false);
             try {
               localStorage.setItem(voiceKey(id), e.target.value);
@@ -46,7 +47,7 @@ export function VoicePreview({ id }: { id: string }) {
             }
           }}
         >
-          <option value="">เสียงอัตโนมัติ</option>
+          <option value="">เสียงตัวอย่างของตัวละคร</option>
           {voices.map((v) => (
             <option key={v.voiceURI} value={v.voiceURI}>
               {v.name}
@@ -60,7 +61,7 @@ export function VoicePreview({ id }: { id: string }) {
         onClick={() => {
           setError("");
           if (playing) {
-            speechSynthesis.cancel();
+            stopVoice();
             setPlaying(false);
           } else speakLine(id, p, p.greeting, setPlaying, setError);
         }}
@@ -69,7 +70,7 @@ export function VoicePreview({ id }: { id: string }) {
         {playing ? "หยุดเสียง" : "ลองฟังเสียง"}
       </button>
       <small role="status">
-        {error || "ใช้เสียงภาษาไทยในเครื่อง ปรับระดับเสียงสูงต่ำและความเร็วตามบุคลิก"}
+        {error || "คำทักทายมีเสียงในตัว ส่วนคำตอบใช้เสียงไทยในเครื่องหรือเสียงออนไลน์ในแชต"}
       </small>
     </div>
   );

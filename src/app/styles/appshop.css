@@ -1442,3 +1442,9 @@
   .as-preview-char > div { width: 100%; min-width: 0; }
   .as-preview .ef-style { justify-self: center; }
 }
+.flow-voice-tools { display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; padding:5px 14px; border-bottom:1px solid var(--th-line,#e8e7f0); font-size:13px; }
+.flow-voice-tools label, .flow-voice-tools button, .flow-replay { display:inline-flex; align-items:center; gap:5px; min-height:32px; font-size:13px; cursor:pointer; }
+.flow-voice-tools input { width:16px; height:16px; accent-color:#7439dc; }
+.flow-voice-tools button, .flow-replay { border:0; background:#f1ecff; color:#582cb8; border-radius:10px; padding:3px 9px; }
+.flow-voice-tools small { flex-basis:100%; color:#b32949; font-size:12px; }
+.flow-bot .flow-replay { width:fit-content; margin-top:4px; }

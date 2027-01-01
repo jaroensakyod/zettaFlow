@@ -6,9 +6,10 @@
 import type { Sql } from "./driver";
 import type { AuthError } from "./postgrest";
 
-export type RateAction = "sign_in_failed" | "sign_up" | "reset";
+export type RateAction = "sign_in_failed" | "sign_up" | "reset" | "flow_voice";
 /** max events per window, per email and per IP. sign_in_failed counts failures only (a good sign-in clears the email's). */
 export const RATE_LIMITS: Record<RateAction, { windowMs: number; email: number; ip: number }> = {
+  flow_voice: { windowMs: 60 * 60_000, email: 30, ip: 120 },
   sign_in_failed: { windowMs: 15 * 60_000, email: 5, ip: 20 },
   sign_up: { windowMs: 60 * 60_000, email: 3, ip: 10 },
   reset: { windowMs: 60 * 60_000, email: 3, ip: 10 },

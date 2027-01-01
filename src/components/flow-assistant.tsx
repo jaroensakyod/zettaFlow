@@ -11,7 +11,7 @@ import { deptLabels } from "./home-dashboard";
 import { FlowMascot, type FlowAct, type FlowMood } from "./mascot";
 import { useActiveCharacter } from "./theme-apply";
 import { assistantStyle, styledLine } from "@/lib/assistant-style";
-import { speakLine } from "@/lib/assistant-voice";
+import { speakLine, stopVoice, voiceRequest } from "@/lib/assistant-voice";
 import { CharacterArt } from "./app-shop";
 
 // Browser speech APIs (Chrome / Edge / Safari). Minimal typing: not every TS DOM lib ships these.
@@ -64,8 +64,9 @@ export function FlowAssistant({
   const assistantName = personality.name;
   useEffect(() => {
     setRough(false);
+    setVoiceError("");
     setSpeaking(false);
-    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    stopVoice();
   }, [character]);
   const [open, setOpen] = useState(false),
     // Read lazily: the panel starts closed, so this never changes the server-rendered markup.
@@ -75,6 +76,9 @@ export function FlowAssistant({
     [hello, setHello] = useState(false),
     [listening, setListening] = useState(false),
     [speaking, setSpeaking] = useState(false),
+    [readId, setReadId] = useState<number | null>(null),
+    [voiceError, setVoiceError] = useState(""),
+    [onlineVoice, setOnlineVoice] = useState(false),
     [voiceOn, setVoiceOn] = useState(false),
     [canListen, setCanListen] = useState(false),
     [act, setAct] = useState<FlowAct>(""),
@@ -152,9 +156,11 @@ export function FlowAssistant({
     } catch {}
     if (!open) {
       setRough(false);
+      setOnlineVoice(false);
+      setVoiceError("");
       setSpeaking(false);
       recRef.current?.abort();
-      if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+      stopVoice();
       return;
     }
     // Phones and tablets: the chat pops up as a card over a dimmed page. No keyboard until the user taps the
@@ -256,17 +262,29 @@ export function FlowAssistant({
     setMessages((list) =>
       list.map((m) => (m.id === id && m.from === "bot" ? { ...m, done: [...(m.done || []), key] } : m)),
     );
-  const speak = (line: string, force = false) => {
-    if (voiceOn || force) speakLine(character, personality, line, setSpeaking, notify);
+  // Do not start a late reply after the user closes the panel or changes audio settings.
+  const voiceSession = useRef(0);
+  useEffect(() => {
+    voiceSession.current++;
+    return () => { voiceSession.current++; };
+  }, [open, onlineVoice, character]);
+  const speak = (line: string, force = false, id?: number) => {
+    if (!voiceOn && !force) return;
+    setVoiceError("");
+    speakLine(character, personality, line, on => {
+      setSpeaking(on);
+      setReadId(on ? id ?? null : null);
+    }, setVoiceError, onlineVoice && line !== personality.greeting);
   };
   const toggleVoice = () => {
+    voiceSession.current++;
     const next = !voiceOn;
     setVoiceOn(next);
     try {
       localStorage.setItem(STORE + "-voice", next ? "1" : "0");
     } catch {}
     if (!next) {
-      if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+      stopVoice();
       setSpeaking(false);
     } else speak(personality.greeting, true);
   };
@@ -274,7 +292,7 @@ export function FlowAssistant({
     if (listening) return recRef.current?.stop();
     const Rec = recognitionClass();
     if (!Rec) return notify("เบราว์เซอร์นี้ยังไม่รองรับการพูด ลองใช้ Chrome หรือ Edge");
-    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    stopVoice();
     const rec = new Rec();
     rec.lang = "th-TH";
     rec.interimResults = true;
@@ -317,6 +335,13 @@ export function FlowAssistant({
     if (busy || (!message.trim() && !file)) return;
     push({ from: "me", text: message || "สรุปเอกสารนี้ให้หน่อย", file: file?.name });
     setText("");
+    if (!file && voiceRequest(message)) {
+      const id = Date.now() + Math.random();
+      setMessages(list => [...list, { id, from: "bot", text: personality.greeting, actions: [], cards: [] }]);
+      speak(personality.greeting, true, id);
+      return;
+    }
+    const session = voiceSession.current;
     setBusy(true);
     try {
       let reply: { reply: string; actions: FlowAction[]; cards: FlowCard[] };
@@ -350,7 +375,7 @@ export function FlowAssistant({
         } catch {}
         return next;
       });
-      speak(reply.reply, spoken);
+      if (session === voiceSession.current) speak(reply.reply, spoken, botId);
       if (auto && auto.type === "open") setTimeout(() => navigate(auto.view), 0);
     } catch (e) {
       push({ from: "bot", text: "ขอโทษค่ะ ตอนนี้ตอบไม่ได้: " + (e as Error).message, actions: [], cards: [] });
@@ -449,6 +474,22 @@ export function FlowAssistant({
               <X size={18} />
             </button>
           </header>
+          <div className="flow-voice-tools">
+            <button type="button" onClick={() => speaking ? stopVoice() : speak(personality.greeting, true)}>
+              {speaking ? <Square size={13}/> : <Volume2 size={15}/>}
+              {speaking ? "หยุดเสียง" : "ทดสอบเสียง"}
+            </button>
+            {!ctx.demo && <label>
+              <input type="checkbox" checked={onlineVoice} onChange={e => {
+                if (e.target.checked && !confirm("ส่งข้อความคำตอบไม่เกิน 400 ตัวอักษรต่อครั้งให้ Gemini อ่านออกเสียงในแชตนี้ ใช้โควตา AI และอาจมีค่าใช้จ่าย ต้องการเปิดไหม")) return;
+                stopVoice();
+                setVoiceError("");
+                setOnlineVoice(e.target.checked);
+              }}/>
+              เสียงออนไลน์
+            </label>}
+            {voiceError && <small role="alert">{voiceError}</small>}
+          </div>
           {character === "portrait_kai" && (
             <label className="ef-familiar">
               <input type="checkbox" checked={rough} onChange={e => setRough(e.target.checked)} />
@@ -496,6 +537,10 @@ export function FlowAssistant({
                   {botAv}
                   <div className="flow-bot">
                   <FlowText text={m.text} />
+                  <button className="flow-replay" type="button" onClick={() => readId === m.id ? stopVoice() : speak(m.text, true, m.id)}>
+                    {readId === m.id ? <Square size={12}/> : <Volume2 size={14}/>}
+                    {readId === m.id ? "หยุดเสียง" : "ฟังคำตอบ"}
+                  </button>
                   {m.cards.map((c, i) => (
                     <button key={i} className={"flow-card " + (c.tone || "")} onClick={() => c.view && navigate(c.view)}>
                       <strong>{c.title}</strong>

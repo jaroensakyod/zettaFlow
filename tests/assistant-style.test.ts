@@ -53,3 +53,31 @@ test("voice choices respect a saved device voice before using automatic matching
   assert.equal(chooseVoice(voices, jin, "a"), voices[0]);
   assert.equal(chooseVoice([], jin, ""), undefined);
 });
+
+import { voiceRequest } from "../src/lib/assistant-voice";
+import { statSync } from "node:fs";
+
+test("requests to hear the assistant play a sample, not feedback or other work", () => {
+  for (const message of [
+    "อยากฟังเสียง",
+    "ขอฟังเสียงไคหน่อยค่ะ",
+    "พูดให้ฟัง",
+    "ลองเสียง",
+    "ทดสอบเสียง",
+  ]) {
+    assert.equal(voiceRequest(message), true, message);
+  }
+  for (const message of [
+    "ไม่มีเสียง",
+    "เสียงเบา",
+    "อยากฟังเสียงลูกค้า",
+    "เปิดเสียงแล้วไม่มีเสียง",
+    "ช่วยเปิดหน้างาน",
+  ]) {
+    assert.equal(voiceRequest(message), false, message);
+  }
+});
+test("all characters have bundled greetings even if the device has no Thai voice", () => {
+  for (const id of [...ids, "portrait_kai_rough"])
+    assert.ok(statSync("public/voices/" + id + ".mp3").size > 8000);
+});

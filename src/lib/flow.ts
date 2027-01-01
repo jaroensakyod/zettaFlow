@@ -1,3 +1,4 @@
+import { voiceRequest } from "./assistant-voice";
 import { shopActive } from "./app-shop";
 import { assistantStyle, stylePrompt, styledLine, type AssistantStyle } from "./assistant-style";
 // น้องโฟลว์: the in-app assistant. Answers from the company's own data, opens pages, and drafts tasks
@@ -68,6 +69,7 @@ const productGuide = () =>
     .join(", ") +
   ". ";
 const feedbackRules =
+  "This app supports voice playback via ทดสอบเสียง and ฟังคำตอบ, local Thai speech or optional เสียงออนไลน์. For audio troubleshooting, explain these controls, never claim you have no voice. " +
   "When the user reports a problem, says something is broken, suggests an improvement or asks whether EliteFlow can do something: " +
   "if EliteFlow already does it (see the product guide), explain in 1-3 short steps how to use it and add an open action to that page, and set feedback to null. " +
   "If it is a problem or bug, apologise briefly, offer to pass it to the EliteFlow team after confirmation, ask what page and what they pressed if that is missing, and set feedback {kind: 'bug', summary}. " +
@@ -228,7 +230,7 @@ export async function flowReply(ctx: Context, input: unknown, file?: File | null
   const rough = z.object({ rough: z.literal(true) }).safeParse(input).success;
   const style = assistantStyle(active.character, rough);
   if (!file && typeof input === "object" && input && "message" in input &&
-    typeof input.message === "string" && /^(สวัสดี|หวัดดี|ดีจ้า|hello|hi)(ค่ะ|ครับ|จ้า|คะ|นะ)?[! ]*$/i.test(input.message.trim()))
+    typeof input.message === "string" && (voiceRequest(input.message) || /^(สวัสดี|หวัดดี|ดีจ้า|hello|hi)(ค่ะ|ครับ|จ้า|คะ|นะ)?[! ]*$/i.test(input.message.trim())))
     return { reply: style.greeting, actions: [], cards: [], engine: "rules" };
   const result = file ? await summarizeDocument(ctx, file, style) : await chatReply(ctx, input, style);
   if (result.engine !== "ai") {

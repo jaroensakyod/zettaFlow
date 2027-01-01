@@ -1,3 +1,4 @@
+import { flowVoice } from "@/lib/flow-voice";
 import { stories } from "@/lib/stories";
 import { unlocksEverything } from "@/lib/admin-team";
 import { currencies, thbRate } from "@/lib/fx";
@@ -777,6 +778,7 @@ async function handle(req: NextRequest) {
       const prompt = z.string().trim().min(1).max(1500).parse(input.prompt);
       return response(await businessAnswer(ctx, prompt));
     }
+    if (path[0] === "flow" && path[1] === "voice" && method === "POST") return await flowVoice(ctx, await body(req));
     if (path[0] === "flow" && path[1] === "feedback" && method === "POST") return response(await sendFeedback(ctx, await body(req)), 201);
     if (path[0] === "flow") {
       if ((req.headers.get("content-type") || "").startsWith("multipart/form-data")) {

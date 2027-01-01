@@ -33,7 +33,7 @@ export const aiCost = (u: AiUsage) => {
 };
 type TrialMeter = { used: number; limit: number | null };
 /** Trial or Free plan: stop before the call when the company has used its AI allowance. Paid plans are not limited here. */
-async function checkTrial(company: string, feature: string, hasFile: boolean) {
+export async function checkTrial(company: string, feature: string, hasFile: boolean) {
   if (feature === "billing") return; // reading a package payment slip never counts against (or is blocked by) the free quota
   const { data } = await supabaseAdmin().rpc("trial_usage", { c: company });
   const t = data as (Record<string, TrialMeter> & { kind?: string }) | null;
@@ -45,7 +45,7 @@ async function checkTrial(company: string, feature: string, hasFile: boolean) {
       402,
     );
 }
-function logUsage(company: string, feature: string, hasFile: boolean, u: AiUsage) {
+export function logUsage(company: string, feature: string, hasFile: boolean, u: AiUsage) {
   void supabaseAdmin()
     .from("ai_usage")
     .insert({ company_id: company, feature, model: u.model, input_tokens: u.input, output_tokens: u.output, cached_tokens: u.cached || 0, has_file: hasFile, cost_usd: aiCost(u) })
