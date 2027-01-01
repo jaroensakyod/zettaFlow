@@ -1729,18 +1729,18 @@
 .py-progress em { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #f97316, #ec4899, #7c3aed); }
 .py-mname { padding: 0; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 800; color: color-mix(in srgb, var(--a) 70%, #1e1b3a); cursor: pointer; }
 .py-mname:hover { text-decoration: underline; text-underline-offset: 3px; }
-.py-big { --a: var(--cool); --b: var(--cool-2); position: relative; padding: 16px; border-radius: 22px; background: linear-gradient(170deg, color-mix(in srgb, var(--a) 12%, #fff), #fff 40%); border: 1px solid color-mix(in srgb, var(--a) 22%, transparent); box-shadow: 0 12px 30px color-mix(in srgb, var(--a) 12%, transparent); overflow: hidden; }
+.py-big { --a: var(--cool); --b: var(--cool-2); position: relative; padding: 16px; border-radius: 22px; background: linear-gradient(170deg, color-mix(in srgb, var(--a) 12%, #fff), #fff 40%); border: 1px solid color-mix(in srgb, var(--a) 22%, transparent); box-shadow: 0 12px 30px color-mix(in srgb, var(--a) 12%, transparent); display: flex; flex-direction: column; overflow: clip; }
 .py-big.hot { --a: var(--hot); --b: var(--hot-2); }
 .py-big.rainy { --a: var(--rainy); --b: var(--rainy-2); }
 .py-big::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: linear-gradient(90deg, var(--a), var(--b)); }
-.py-big > header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.py-big > header { flex: none; display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .py-big > header strong { font-size: 20px; font-weight: 800; color: color-mix(in srgb, var(--a) 65%, #1e1b3a); }
 .py-season-pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 99px; font-size: 12px; font-weight: 800; color: #fff; background: linear-gradient(120deg, var(--a), var(--b)); }
-.pm { display: grid; gap: 6px; }
+.pm { display: flex; flex-direction: column; flex: 1 0 auto; gap: 6px; }
 .pm-dows { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .pm-dows span { text-align: center; font-size: 12px; font-weight: 800; color: #8b85a3; }
 .pm-dows span.we { color: #e11d48; }
-.pm-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: 28px repeat(3, 21px) 18px; column-gap: 6px; row-gap: 3px; }
+.pm-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 6px; row-gap: 3px; }
 .pm-day { grid-row: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; padding: 4px 6px; border: 1px solid #efedf7; border-radius: 12px; background: #fff; cursor: pointer; transition: border-color .12s, box-shadow .12s; }
 .pm-day:hover { border-color: color-mix(in srgb, var(--a) 40%, transparent); box-shadow: 0 6px 14px color-mix(in srgb, var(--a) 12%, transparent); }
 .pm-day.we { background: #fcfbff; }
@@ -1760,7 +1760,6 @@
 @media (max-width: 700px) { .pm-bar { font-size: 10px; padding: 0 4px; } .pm-bar b { display: none; } .pm-week { column-gap: 3px; } .py-progress { min-width: 0; flex: 1; } }
 .pm-day { justify-content: flex-start; }
 .pm-bar { justify-content: flex-start; }
-.pm-week { grid-template-rows: 28px repeat(4, 21px) 18px; }
 /* PlanYear รายปี: month rows × days 1–31 with task bars */
 .pyb { --cool: #3b82f6; --cool-2: #6366f1; --hot: #f97316; --hot-2: #f43f5e; --rainy: #10b981; --rainy-2: #0891b2; display: grid; gap: 5px; padding: 14px; border-radius: 22px; background: #fff; border: 1px solid #ece9f5; box-shadow: 0 12px 30px rgba(60, 40, 140, .08); overflow-x: auto; }
 .pyb-row { --a: var(--cool); --b: var(--cool-2); display: grid; grid-template-columns: 62px repeat(31, minmax(26px, 1fr)); grid-template-rows: repeat(3, 18px); column-gap: 2px; row-gap: 2px; min-width: 900px; }
@@ -1816,7 +1815,9 @@
 .pm-long b { font-weight: 700; color: #2c2550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
 .pm-long small { flex: none; font-weight: 600; color: #8b85a3; }
 .pm-long:hover { border-color: var(--c); }
-.pm-week { grid-template-rows: 26px repeat(3, 20px) 16px; row-gap: 3px; }
+/* Share spare height between weeks. Only occupied event lanes need space.
+   Keep the intrinsic height so busy months can scroll inside .py-main. */
+.pm-week { flex: 1 0 auto; min-height: 44px; grid-template-rows: 26px repeat(3, max-content) 1fr; }
 .pm-day { border-color: #f1eff7; border-radius: 10px; }
 .pm-day.we { background: #fff; }
 .pm-day.out { opacity: .35; }
@@ -2259,7 +2260,7 @@
   .py-legend { order: 6; flex: 1 1 100%; gap: 5px; }
   .py-leg { padding: 3px 9px; font-size: 11px; }
   .py-main { padding: 12px 14px calc(18px + env(safe-area-inset-bottom)); gap: 12px; }
-  .py-big { padding: 12px; overflow: clip; } /* hidden would let the grid row shrink it to a sliver */
+  .py-big { padding: 12px; }
   .py-main { align-content: start; }
   .py-big > header strong { font-size: 17px; }
 }
