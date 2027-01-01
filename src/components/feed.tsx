@@ -1001,6 +1001,7 @@ export function Composer({
 }
 
 export function PostCard({
+  profileLogo,
   phone = false,
   onCompose,
   post: p,
@@ -1014,6 +1015,7 @@ export function PostCard({
   onMessage,
   hint = "",
 }: {
+  profileLogo?: boolean | string;
   /** Opens B2B chat with the posting company. */
   onMessage?: () => void;
   /** Small label above the post, e.g. why it is recommended. */
@@ -1102,6 +1104,9 @@ export function PostCard({
     line = !p.mine ? lineLink(p.company.line || "") : "",
     count = p.images.length,
     at = Math.min(slide, Math.max(count - 1, 0)),
+    logo = p.company_id === ctx.company.id
+      ? String(ctx.company.profile.logo || "") || p.company.has_logo
+      : p.company.has_logo,
     img = (path: string) => "/api/feed/image/" + path;
   return (
     <article className="card li-post" ref={cardRef}>
@@ -1122,7 +1127,7 @@ export function PostCard({
       )}
       <header className="li-post-head">
         <button className="li-profile-link" onClick={() => navigate(profileView(p.company_id, ctx))} aria-label={"ดูหน้าบริษัท " + p.company.name}>
-          <CompanyLogo id={p.company_id} name={p.company.name} logo={p.company.has_logo} size={48} />
+          <CompanyLogo id={p.company_id} name={p.company.name} logo={profileLogo ?? logo} size={48} />
         </button>
         <div className="li-post-who">
           <button className="li-name-link" onClick={() => navigate(profileView(p.company_id, ctx))}>

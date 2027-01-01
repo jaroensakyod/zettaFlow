@@ -8702,7 +8702,7 @@ a, button, input, select, textarea, label, [role="button"], [role="tab"] { touch
 @media (max-width: 1024px) {
   .li-post-head { gap: 8px; }
   .li-post-head .li-profile-link .pres,
-  .li-post-head .li-profile-link .pres > * { width: 42px !important; height: 42px !important; }
+  .li-post-head .li-profile-link .pres > .net-logo { width: 42px !important; height: 42px !important; }
   .li-post-who { min-width: 0; }
   .li-post-who .li-name-link { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
   .li-post-head .li-follow { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; gap: 0; font-size: 0; border-radius: 50%; background: var(--accent-soft); }

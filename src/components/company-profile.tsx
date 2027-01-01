@@ -280,7 +280,7 @@ export function CompanyProfilePage({
             )}
           </aside>
           <main className="cp-main">
-            {tab === "all" && <CompanyPosts ctx={ctx} id={p.id} name={p.name} notify={notify} navigate={navigate} mine={p.mine} />}
+            {tab === "all" && <CompanyPosts ctx={ctx} profileLogo={logoSrc} id={p.id} name={p.name} notify={notify} navigate={navigate} mine={p.mine} />}
             {(tab === "followers" || tab === "following") && (
               <FollowList ctx={ctx} id={p.id} dir={tab} name={p.name} mine={p.mine} notify={notify} open={open} />
             )}
@@ -495,6 +495,7 @@ function Channels({ p, line }: { p: CompanyProfile; line: string }) {
 }
 
 function CompanyPosts({
+  profileLogo,
   ctx,
   id,
   name,
@@ -502,6 +503,7 @@ function CompanyPosts({
   navigate,
   mine,
 }: {
+  profileLogo: boolean | string;
   ctx: Context;
   id: string;
   name: string;
@@ -538,6 +540,7 @@ function CompanyPosts({
     <div className="cp-posts">
       {posts.map((p) => (
         <PostCard
+          profileLogo={profileLogo}
           key={p.id}
           post={p}
           ctx={ctx}
