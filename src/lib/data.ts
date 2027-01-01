@@ -110,12 +110,30 @@ export async function context(opts: { fileId?: string } = {}): Promise<Context> 
     demo: false,
   };
 }
+// Keyset pagination avoids both the dashboard preview and the database row cap.
+export async function agendaRows(ctx: Context, kinds: string[]) {
+  if (ctx.demo)
+    return (await demoRead()).entities.filter(e => kinds.includes(e.kind) && !e.archived_at && canRead(ctx, e.department));
+  const sb = await supabaseServer();
+  const rows: Entity[] = [];
+  while (true) {
+    let query = sb.from("entities").select("*").eq("company_id", ctx.company.id)
+      .in("kind", kinds).is("archived_at", null).order("id").limit(500);
+    if (rows.length) query = query.gt("id", rows[rows.length - 1].id);
+    const { data, error } = await query;
+    dbError(error);
+    if (!data?.length) return rows;
+    rows.push(...data as Entity[]);
+  }
+}
+
 export async function listEntities(
   ctx: Context,
   kind?: string,
   page = 0,
   search = "",
   archived = false,
+  record?: string,
 ) {
   if (kind) assert(catalog[kind], "ไม่พบโมดูล", 404);
   if (ctx.demo) {
@@ -123,7 +141,7 @@ export async function listEntities(
       (e) =>
         canRead(ctx, e.department) &&
         !!e.archived_at === archived &&
-        (!kind || e.kind === kind),
+        (!kind || e.kind === kind) && (!record || e.id === record),
     );
     if (search)
       rows = rows.filter((e) =>
@@ -143,6 +161,7 @@ export async function listEntities(
     ? query.not("archived_at", "is", null)
     : query.is("archived_at", null);
   if (kind) query = query.eq("kind", kind);
+  if (record) query = query.eq("id", record);
   if (search)
     query = query.ilike("data->>name", `%${search.replace(/[%_]/g, "")}%`);
   const { data, error, count } = await query;

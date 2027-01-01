@@ -921,6 +921,7 @@ function WorkspaceView({ initialView = "feed", product = "elite" }: WorkspacePro
               <Records
                 key={fullView}
                 kind={view}
+                record={searchParams.get("record")}
                 ctx={ctx}
                 notify={notify}
                 changed={load}
@@ -1062,7 +1063,7 @@ function WorkspaceView({ initialView = "feed", product = "elite" }: WorkspacePro
           </p>
         </Modal>
       )}
-      <FlowAssistant ctx={ctx} navigate={navigate} notify={notify} />
+      <FlowAssistant key={ctx.company.id + ctx.user.id} ctx={ctx} navigate={navigate} notify={notify} />
       {/* The owner fills in the required company details before using the workspace. */}
       {companyNeedsSetup(ctx) && <CompanySetupGate key={ctx.company.id} ctx={ctx} changed={load} />}
       {/* Stacked above the Flow mascot so the two launchers never overlap. */}

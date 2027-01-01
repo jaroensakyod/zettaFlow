@@ -40,10 +40,10 @@ type Msg =
 type NewMsg = Msg extends infer M ? (M extends Msg ? Omit<M, "id"> : never) : never;
 const STORE = "eliteflow-flow-chat";
 const prompts = ["ใบแจ้งหนี้ไหนค้างจ่ายบ้าง", "งานที่ใกล้ครบกำหนด", "สินค้าไหนใกล้หมด", "สรุปยอดขายสัปดาห์นี้", "แจ้งปัญหา / เสนอแนะ", "ติดต่อเจ้าหน้าที่"];
-const load = (): Msg[] => {
+const load = (key: string): Msg[] => {
   if (typeof window === "undefined") return [];
   try {
-    return JSON.parse(sessionStorage.getItem(STORE) || "[]");
+    return JSON.parse(sessionStorage.getItem(key) || "[]");
   } catch {
     return [];
   }
@@ -58,6 +58,7 @@ export function FlowAssistant({
   navigate: (v: string) => void;
   notify: (s: string) => void;
 }) {
+  const chatKey = [STORE, ctx.company.id, ctx.user.id].join(":");
   const character = useActiveCharacter();
   const [rough, setRough] = useState(false);
   const personality = assistantStyle(character, rough);
@@ -70,7 +71,7 @@ export function FlowAssistant({
   }, [character]);
   const [open, setOpen] = useState(false),
     // Read lazily: the panel starts closed, so this never changes the server-rendered markup.
-    [messages, setMessages] = useState<Msg[]>(load),
+    [messages, setMessages] = useState<Msg[]>(() => load(chatKey)),
     [text, setText] = useState(""),
     [busy, setBusy] = useState(false),
     [hello, setHello] = useState(false),
@@ -146,10 +147,15 @@ export function FlowAssistant({
   }, []);
   useEffect(() => {
     try {
-      sessionStorage.setItem(STORE, JSON.stringify(messages.slice(-40)));
+      sessionStorage.setItem(chatKey, JSON.stringify(messages.slice(-40)));
     } catch {}
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages]);
+    const last = messages.at(-1);
+    const list = listRef.current;
+    const row = list?.querySelector("[data-latest-reply]");
+    if (list && row && last?.from === "bot" && last.cards.length) {
+      list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - 8;
+    } else list?.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
+  }, [messages, chatKey]);
   useEffect(() => {
     try {
       sessionStorage.setItem(STORE + "-open", open ? "1" : "0");
@@ -371,7 +377,7 @@ export function FlowAssistant({
         const next = [...list, bot];
         // Save before navigating: a route change can remount the workspace.
         try {
-          sessionStorage.setItem(STORE, JSON.stringify(next.slice(-40)));
+          sessionStorage.setItem(chatKey, JSON.stringify(next.slice(-40)));
         } catch {}
         return next;
       });
@@ -533,7 +539,7 @@ export function FlowAssistant({
                   </div>
                 </div>
               ) : (
-                <div className="flow-row bot" key={m.id}>
+                <div className="flow-row bot" key={m.id} data-latest-reply={m === messages.at(-1) ? "" : undefined}>
                   {botAv}
                   <div className="flow-bot">
                   <FlowText text={m.text} />
@@ -542,9 +548,15 @@ export function FlowAssistant({
                     {readId === m.id ? "หยุดเสียง" : "ฟังคำตอบ"}
                   </button>
                   {m.cards.map((c, i) => (
-                    <button key={i} className={"flow-card " + (c.tone || "")} onClick={() => c.view && navigate(c.view)}>
+                    <button key={i} className={"flow-card " + (c.tone || "")} onClick={() => {
+                      if (!c.view) return;
+                      setOpen(false);
+                      try { sessionStorage.setItem(STORE + "-open", "0"); } catch {}
+                      navigate(c.view);
+                    }}>
                       <strong>{c.title}</strong>
                       <small>{c.sub}</small>
+                      {c.view?.includes("?") && <b style={{ color: "var(--accent)", fontSize: 13 }}>เปิดบันทึกต้นฉบับ →</b>}
                     </button>
                   ))}
                   {m.actions.map((a, i) =>

@@ -5576,6 +5576,7 @@ img.net-logo {
   white-space: pre-line;
 }
 .flow-card {
+  overflow-wrap: anywhere;
   display: grid;
   justify-items: start;
   gap: 2px;

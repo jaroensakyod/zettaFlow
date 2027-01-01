@@ -815,6 +815,7 @@ async function handle(req: NextRequest) {
             ),
             req.nextUrl.searchParams.get("q")?.slice(0, 200) || "",
             req.nextUrl.searchParams.get("archived") === "true",
+            req.nextUrl.searchParams.get("record") || undefined,
           ),
         );
       const input = await body(req);

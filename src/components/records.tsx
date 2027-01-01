@@ -1,5 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { EventReader } from "./event-notebook";
 import { IndustryPicker } from "./industry-picker";
 import {
   Plus,
@@ -357,6 +359,7 @@ export function EntityEditor({
   );
 }
 export function Records({
+  record,
   kind,
   ctx,
   notify,
@@ -375,6 +378,7 @@ export function Records({
   refresh?: number;
   /** A menu link such as "content?channel=social" narrows the list to matching rows. */
   only?: { label: string; test: (e: Entity) => boolean };
+  record?: string | null;
   /** Values a new record starts with, e.g. direction "income" on the รายรับ page. */
   preset?: Record<string, unknown>;
   /** Text of the add button (default "เพิ่ม" + page name). */
@@ -385,6 +389,20 @@ export function Records({
   onAdd?: () => void;
 }) {
   const module = catalog[kind];
+  const router = useRouter();
+  const closeReading = () => { setReading(null); router.replace("/workspace/" + kind); };
+  const [reading, setReading] = useState<Entity | null>(null);
+  useEffect(() => {
+    if (!record) return;
+    let live = true;
+    api("/entities/" + kind + "?record=" + encodeURIComponent(record))
+      .then(({ rows }) => {
+        if (!live) return;
+        if (rows[0]?.id === record) setReading(rows[0]);
+        else notify("ไม่พบรายการนี้หรือไม่มีสิทธิ์เปิดดู");
+      }).catch(e => { if (live) notify(e.message); });
+    return () => { live = false; };
+  }, [record, kind, notify]);
   const [rows, setRows] = useState<Entity[]>([]),
     [count, setCount] = useState(0),
     [page, setPage] = useState(0),
@@ -545,6 +563,17 @@ export function Records({
   }
   return (
     <>
+      {reading && (kind === "events" ?
+        <EventReader event={reading} close={closeReading} /> :
+        <Modal title={String(reading.data.name)} onClose={closeReading}>
+          <dl style={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
+            {module.fields.filter(f => !f.hidden && f.key !== "name" && reading.data[f.key] != null && reading.data[f.key] !== "").map(f =>
+              <div key={f.key} style={{ marginBottom: 12 }}>
+                <dt><strong>{f.label}</strong></dt>
+                <dd style={{ margin: 0 }}>{format(f.key, reading.data[f.key])}</dd>
+              </div>)}
+          </dl>
+        </Modal>)}
       <div className="section-actions">
         <div className="search-box">
           <Search size={16} />
