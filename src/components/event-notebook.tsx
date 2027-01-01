@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef, useState, Fragment } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ImagePlus,
   Paperclip,
@@ -12,54 +12,13 @@ import {
 import { api, Modal } from "./shared";
 import type { Attachment, Entity } from "@/lib/types";
 
-export type NoteBlock = { text: string; file?: File };
-const limit = 10000;
-const images = "image/jpeg,image/png,image/webp";
-const documents =
-  "application/pdf,text/plain,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+import { NoteComposer, images, documents } from "./note-composer";
+import { unpackNote, type NoteBlock } from "@/lib/note-format";
+export type { NoteBlock } from "@/lib/note-format";
 const size = (bytes: number) =>
   bytes < 1000000
     ? Math.ceil(bytes / 1000) + " KB"
     : (bytes / 1000000).toFixed(1) + " MB";
-
-function Preview({ file, remove }: { file: File; remove?: () => void }) {
-  const [src, setSrc] = useState("");
-  useEffect(() => {
-    if (!file.type.startsWith("image/")) return;
-    const url = URL.createObjectURL(file);
-    setSrc(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-  return (
-    <div className="ev-attachment">
-      {src ? (
-        <img
-          src={src}
-          alt={file.name}
-          onLoad={(e) => {
-            const next = e.currentTarget.parentElement?.nextElementSibling;
-            if (next === document.activeElement)
-              next?.scrollIntoView({ block: "nearest" });
-          }}
-        />
-      ) : (
-        <FileText size={24} />
-      )}
-      <span>
-        {file.name} · {size(file.size)}
-      </span>
-      {remove && (
-        <button
-          type="button"
-          aria-label={"เอาออก " + file.name}
-          onClick={remove}
-        >
-          <X size={16} />
-        </button>
-      )}
-    </div>
-  );
-}
 
 export function EventNotebook({
   blocks,
@@ -75,79 +34,13 @@ export function EventNotebook({
   expand: (b: boolean) => void;
 }) {
   const [warning, warn] = useState("");
-  const active = useRef(0),
-    area = useRef<HTMLDivElement>(null),
-    photos = useRef<HTMLInputElement>(null),
+  const actions = useRef<{
+    insert: (list: FileList) => void;
+    focus: () => void;
+  } | null>(null);
+  const photos = useRef<HTMLInputElement>(null),
     files = useRef<HTMLInputElement>(null);
   const count = blocks.reduce((n, b) => n + b.text.length, 0);
-  const field = (i: number) => area.current?.querySelectorAll("textarea")[i];
-  useLayoutEffect(() => {
-    const el = area.current!;
-    function resize() {
-      el.querySelectorAll("textarea").forEach((t) => {
-        const top = el.scrollTop;
-        t.style.height = "auto";
-        t.style.height = t.scrollHeight + "px";
-        el.scrollTop = top;
-      });
-    }
-    resize();
-    const observer = new ResizeObserver(resize);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [blocks]);
-  function focus(i: number, offset?: number) {
-    active.current = i;
-    requestAnimationFrame(() => {
-      const t = field(i);
-      if (!t) return;
-      t.focus();
-      if (offset !== undefined) t.setSelectionRange(offset, offset);
-      t.scrollIntoView({ block: "nearest" });
-    });
-  }
-  function insert(list: FileList) {
-    const selected = Array.from(list);
-    if (!selected.length) return;
-    if (blocks.length - 1 + selected.length > 100)
-      return warn("แนบได้สูงสุด 100 ไฟล์ต่อกิจกรรม");
-    const bad = selected.find(
-      (f) =>
-        ![...images.split(","), ...documents.split(",")].includes(f.type) ||
-        !f.size ||
-        f.size > 15000000,
-    );
-    if (bad)
-      return warn(
-        bad.name +
-          " · เลือก JPG, PNG, WebP, PDF, CSV, TXT หรือ XLSX ขนาดไม่เกิน 15 MB และไฟล์ต้องไม่ว่าง",
-      );
-    warn("");
-    const i = active.current,
-      b = blocks[i],
-      pos = field(i)?.selectionStart ?? b.text.length;
-    const added = selected.map((file, j) => ({
-      file,
-      text: j === selected.length - 1 ? b.text.slice(pos) : "",
-    }));
-    change([
-      ...blocks.slice(0, i),
-      { ...b, text: b.text.slice(0, pos) },
-      ...added,
-      ...blocks.slice(i + 1),
-    ]);
-    focus(i + added.length, 0);
-  }
-  function remove(i: number) {
-    const previous = blocks[i - 1];
-    change([
-      ...blocks.slice(0, i - 1),
-      { ...previous, text: previous.text + blocks[i].text },
-      ...blocks.slice(i + 1),
-    ]);
-    focus(i - 1, previous.text.length);
-    warn("");
-  }
   return (
     <section className="ev-notes">
       <div className="ev-note-head">
@@ -169,7 +62,7 @@ export function EventNotebook({
           aria-pressed={writing}
           onClick={() => {
             expand(!writing);
-            focus(active.current);
+            actions.current?.focus();
           }}
         >
           {writing ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
@@ -183,7 +76,7 @@ export function EventNotebook({
           accept={images}
           aria-label="เลือกรูป"
           onChange={(e) => {
-            if (e.target.files) insert(e.target.files);
+            if (e.target.files) actions.current?.insert(e.target.files);
             e.target.value = "";
           }}
         />
@@ -195,7 +88,7 @@ export function EventNotebook({
           accept={documents + "," + images}
           aria-label="เลือกไฟล์"
           onChange={(e) => {
-            if (e.target.files) insert(e.target.files);
+            if (e.target.files) actions.current?.insert(e.target.files);
             e.target.value = "";
           }}
         />
@@ -205,57 +98,12 @@ export function EventNotebook({
           {warning}
         </small>
       )}
-      <div
-        ref={area}
-        className="ev-paper"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) focus(blocks.length - 1);
-        }}
-        onDragOver={(e) => {
-          if (e.dataTransfer.types.includes("Files")) e.preventDefault();
-        }}
-        onDrop={(e) => {
-          if (e.dataTransfer.files.length) {
-            e.preventDefault();
-            insert(e.dataTransfer.files);
-          }
-        }}
-      >
-        {blocks.map(({ file, text }, i) => (
-          <Fragment key={i}>
-            {file && (
-              <Preview
-                file={file}
-                remove={uploaded.has(file) ? undefined : () => remove(i)}
-              />
-            )}
-            <textarea
-              id={i ? undefined : "event-details"}
-              rows={1}
-              aria-label={i ? "เขียนต่อหลัง " + file?.name : "รายละเอียดกิจกรรม"}
-              value={text}
-              onFocus={() => (active.current = i)}
-              onPaste={(e) => {
-                if (e.clipboardData.files.length) {
-                  e.preventDefault();
-                  insert(e.clipboardData.files);
-                }
-              }}
-              onChange={(e) =>
-                change(
-                  blocks.map((b, j) =>
-                    j === i ? { ...b, text: e.target.value } : b,
-                  ),
-                )
-              }
-              maxLength={limit - count + text.length}
-              placeholder={
-                i ? "เขียนต่อที่นี่…" : "เขียนวาระ สิ่งที่ต้องเตรียม หรือวางรูปภาพ…"
-              }
-            />
-          </Fragment>
-        ))}
-      </div>
+      <NoteComposer
+        change={change}
+        uploaded={uploaded}
+        warn={warn}
+        actions={actions}
+      />
     </section>
   );
 }
@@ -308,11 +156,48 @@ export function EventReader({
       </a>,
     );
   }
-  let layout: unknown;
-  try {
-    layout = JSON.parse(String(event.data.noteLayout || "[]"));
-  } catch {
-    layout = [];
+  const { files: layout, runs } = unpackNote(
+    event.data.noteLayout,
+    notes.length,
+  );
+  function addText(start: number, end: number) {
+    let at = start;
+    for (const [from, to, style] of runs) {
+      if (to <= start || from >= end) continue;
+      const left = Math.max(start, from),
+        right = Math.min(end, to);
+      parts.push(notes.slice(at, left));
+      const text = (
+        <span
+          className={style.sticker ? "ev-sticker" : undefined}
+          style={{
+            fontWeight: style.bold ? 800 : style.light ? 300 : undefined,
+            fontStyle: style.italic ? "italic" : undefined,
+            textDecoration: style.underline ? "underline" : undefined,
+            color: style.ink,
+            backgroundColor: style.highlight,
+          }}
+        >
+          {notes.slice(left, right)}
+        </span>
+      );
+      parts.push(
+        style.link ? (
+          <a
+            key={left}
+            href={style.link}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {text}
+          </a>
+        ) : (
+          <span key={left}>{text}</span>
+        ),
+      );
+      at = right;
+    }
+    parts.push(notes.slice(at, end));
   }
   if (Array.isArray(layout))
     for (const entry of layout) {
@@ -321,12 +206,12 @@ export function EventReader({
         file = pending.get(id);
       if (!file || !Number.isInteger(pos) || pos < cursor || pos > notes.length)
         continue;
-      parts.push(notes.slice(cursor, pos));
+      addText(cursor, pos);
       show(file);
       pending.delete(id);
       cursor = pos;
     }
-  parts.push(notes.slice(cursor));
+  addText(cursor, notes.length);
   pending.forEach(show);
   return (
     <Modal title="รายละเอียดกิจกรรม" className="ev-reader" onClose={close}>

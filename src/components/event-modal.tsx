@@ -23,6 +23,7 @@ import {
 import type { Context, Entity } from "@/lib/types";
 import { api, Modal } from "./shared";
 import { EventNotebook, type NoteBlock } from "./event-notebook";
+import { noteRuns, packNote } from "@/lib/note-format";
 import { uploadFile } from "./platform";
 
 type PersonKind = "employees" | "customers" | "suppliers";
@@ -134,7 +135,11 @@ export function EventModal({ ctx, day, onClose, onSaved }: { ctx: Context; day: 
     try {
       const notes = blocks.map(b => b.text).join("");
       const trimmed = notes.trim();
+      const runs=noteRuns(blocks,notes);
+      const reserved=blocks.slice(1).map((_,i):[string,number]=>["0".repeat(36),10000]);
+      if(packNote(runs,reserved).length>10000)throw Error("รูปแบบข้อความและลิงก์มีขนาดมากเกินไป ลองล้างรูปแบบบางส่วนก่อนบันทึก");
       const data = {
+        noteLayout:runs.length?packNote(runs,[]):undefined,
         name: name.trim(),
         category: type,
         startDate: start,
@@ -167,7 +172,7 @@ export function EventModal({ ctx, day, onClose, onSaved }: { ctx: Context; day: 
         }
         await api("/entities/events/" + event.id, {
           method: "PATCH",
-          body: { version: event.version, data: { ...data, noteLayout: JSON.stringify(positions) } },
+          body: { version: event.version, data: { ...data, noteLayout: packNote(runs,positions) } },
         });
       }
       onSaved();

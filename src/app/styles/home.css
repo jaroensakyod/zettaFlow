@@ -2483,3 +2483,28 @@
   .ev-notes .ev-note-head button { padding-inline: 3px; }
   .ev-notes .ev-note-head span { white-space: nowrap; }
 }
+
+/* Rich note tools stay in view as the paper scrolls. */
+.ev-tools,.ev-palette { flex:none; display:flex; align-items:center; gap:4px; padding:5px 12px; background:#faf9ff; border-bottom:1px solid #edeaf7; overflow-x:auto; }
+.ev-tools button,.ev-palette button { display:inline-flex; align-items:center; justify-content:center; flex:none; height:33px; min-width:33px; padding:0 6px; background:transparent; color:#484362; border:0; border-bottom:3px solid transparent; border-radius:8px; font:inherit; font-size:13px; cursor:pointer; }
+.ev-tools button:is(:hover,[aria-pressed=true]),.ev-palette button:hover { background:#e9e1ff; color:#6227cd; }
+.ev-tools button:nth-child(3),.ev-tools button:nth-child(7),.ev-tools button:nth-child(9) {margin-left:5px}
+.ev-palette { flex-wrap:wrap; max-height:130px; overflow:auto; background:white; }
+.ev-palette button { background:#f3efff; font-size:16px; border:1px solid #e8e1fa; }
+.ev-palette input { min-width:0; flex:1 1 140px; margin:0; padding:6px 10px; border-radius:9px; border:1px solid #dcd5f6; font:inherit; font-size:14px; }
+.ev-rich { outline:none; white-space:pre-wrap; white-space:break-spaces; overflow-wrap:anywhere; min-height:100%; line-height:1.85; font-size:17px; font-weight:400; color:#201e3e; cursor:text; }
+.ev-rich:has(>br:only-child)::before { content:"เขียนวาระ สิ่งที่ต้องเตรียม หรือวางรูปภาพ…"; color:#77758a; pointer-events:none; position:absolute; }
+.ev-rich strong {font-weight:800}
+.ev-rich a,.ev-read-body a:not(.ev-attachment) {color:#5632cc;text-decoration:underline;text-underline-offset:3px;white-space:inherit}
+.ev-rich .ev-attachment { display:flex; width:fit-content; user-select:none; }
+.ev-rich .ev-attachment:has(img) {display:grid;}
+.ev-rich .ev-attachment button {font-size:20px;}
+.ev-sticker {display:inline-block;font-size:1.8em;line-height:1.3;vertical-align:middle;}
+.ev-notes:has(.ev-palette){min-height:315px;}
+@media(max-width:600px) {
+.ev-tools,.ev-palette {padding:4px;gap:2px}
+.ev-tools button {min-width:30px;padding:0 4px}
+.ev-tools button:nth-child(n){margin-left:0}
+.ev-notes {min-height:250px}
+.ev-rich {font-size:16px}
+}
