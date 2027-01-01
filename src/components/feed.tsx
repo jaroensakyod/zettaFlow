@@ -9,6 +9,7 @@ import {
   BriefcaseBusiness,
   Handshake,
   Newspaper,
+  Pencil,
   Trash2,
   X,
   Send,
@@ -768,28 +769,32 @@ export function Composer({
   ctx,
   onClose,
   onPosted,
+  editing,
   initialKind = "post",
 }: {
   ctx: Context;
   onClose: () => void;
-  onPosted: (kind: FeedKind) => void;
+  editing?: FeedPost;
+  onPosted: (kind: FeedKind, changes: Pick<FeedPost, "body" | "images" | "meta">) => void;
   initialKind?: FeedKind;
 }) {
   const [preview, setPreview] = useState(false);
   const reviewing = preview;
-  const [kind, setKind] = useState<FeedKind>(initialKind),
-    [body, setBody] = useState(""),
-    [meta, setMeta] = useState({ title: "", location: "", budget: "", employment: "full" }),
+  const [kind, setKind] = useState<FeedKind>(editing?.kind ?? initialKind),
+    [body, setBody] = useState(editing?.body ?? ""),
+    [meta, setMeta] = useState({ title: "", location: "", budget: "", employment: "full", ...editing?.meta }),
     [preparing, setPreparing] = useState(false),
     [photoError, setPhotoError] = useState(""),
-    [images, setImages] = useState<{ blob: Blob; url: string }[]>([]),
+    [images, setImages] = useState<({ blob: Blob; url: string } | { path: string; url: string })[]>(
+      () => editing?.images.map(path => ({ path, url: "/api/feed/image/" + path })) ?? [],
+    ),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     fileRef = useRef<HTMLInputElement>(null),
     urls = useRef<string[]>([]);
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
   return (
-    <Modal title={reviewing ? "ตัวอย่างโพสต์" : "ลงอัปเดตบริษัท"} onClose={onClose} className="feed-sheet">
+    <Modal title={reviewing ? "ตัวอย่างโพสต์" : editing ? "แก้ไขโพสต์" : "ลงอัปเดตบริษัท"} onClose={onClose} className="feed-sheet">
       <div className="phone-author">
         <CompanyLogo id={ctx.company.id} name={ctx.company.name} logo={String(ctx.company.profile.logo || "")} size={36} />
         <div><strong>{ctx.company.name}</strong><small><Globe2 size={13} /> บริษัทในเครือข่ายมองเห็นโพสต์นี้</small></div>
@@ -809,14 +814,22 @@ export function Composer({
               "meta",
               JSON.stringify(kind === "post" ? { title: meta.title } : kind === "job" ? meta : rest),
             );
-            images.forEach(({ blob }, n) => {
+            if (editing) form.set("before", JSON.stringify(editing.images));
+            images.forEach((image, n) => {
+              if ("path" in image) {
+                form.append("keep", image.path);
+                return;
+              }
+              const { blob } = image;
               const ext = blob.type === "image/jpeg" ? "jpg" : blob.type === "image/png" ? "png" : "webp";
               form.append("images", blob, `${n}.${ext}`);
             });
-            const r = await fetch("/api/feed", { method: "POST", body: form });
+            const r = await fetch(editing ? "/api/feed/" + editing.id : "/api/feed", {
+              method: editing ? "PATCH" : "POST", body: form,
+            });
             const data = await r.json();
             if (!r.ok) throw Error(data.error);
-            onPosted(kind);
+            onPosted(kind, data);
           } catch (err) {
             setError((err as Error).message);
           } finally {
@@ -834,6 +847,7 @@ export function Composer({
           </section>
         )}
         <div className="feed-fields" hidden={reviewing}>
+          {!editing && <>
           <strong>ประเภทโพสต์</strong>
           <div className="net-kinds" role="radiogroup" aria-label="ประเภทอัปเดต">
             {kinds.map(([key, label, Ico]) => (
@@ -854,6 +868,7 @@ export function Composer({
               </button>
             ))}
           </div>
+          </>}
           <label>
             {kind === "job" ? "ตำแหน่งงาน" : kind === "partner" ? "กำลังหาอะไร" : "หัวข้อ"}
             {(kind === "post" ? <small> (ไม่บังคับ)</small> : " *")}
@@ -907,7 +922,7 @@ export function Composer({
             {images.map((img, n) => (
               <span key={img.url}>
                 <img src={img.url} alt={`รูปที่ ${n + 1}`} />
-                <button type="button" aria-label="เอารูปออก" onClick={() => setImages(images.filter((_, i) => i !== n))}>
+                <button type="button" disabled={preparing || busy} aria-label="เอารูปออก" onClick={() => setImages(images.filter((_, i) => i !== n))}>
                   <X size={13} />
                 </button>
               </span>
@@ -977,7 +992,7 @@ export function Composer({
             {reviewing ? <><ChevronLeft size={18} />แก้ไข</> : <><Eye size={18} />ดูตัวอย่าง</>}
           </button>
           <button className="primary" disabled={busy || preparing || !!photoError || !body.trim()}>
-            <Send size={18} />{busy ? "กำลังลง…" : "ลงอัปเดต"}
+            {editing ? <Check size={18} /> : <Send size={18} />}{busy ? "กำลังบันทึก…" : editing ? "บันทึกการแก้ไข" : "ลงอัปเดต"}
           </button>
         </div>
       </form>
@@ -1019,6 +1034,7 @@ export function PostCard({
     [expanded, setExpanded] = useState(false),
     [comment, setComment] = useState(""),
     [sending, setSending] = useState(false),
+    [editing, setEditing] = useState(false),
     [slide, setSlide] = useState(0),
     [menu, setMenu] = useState(false),
     inputRef = useRef<HTMLInputElement>(null),
@@ -1089,6 +1105,16 @@ export function PostCard({
     img = (path: string) => "/api/feed/image/" + path;
   return (
     <article className="card li-post" ref={cardRef}>
+      {editing && (
+        <Composer ctx={ctx} editing={p} onClose={() => setEditing(false)}
+          onPosted={(_, changes) => {
+            onChange({ body: changes.body, meta: changes.meta, images: changes.images });
+            setSlide(0);
+            setEditing(false);
+            notify("บันทึกการแก้ไขแล้ว");
+          }}
+        />
+      )}
       {hint && (
         <p className="li-post-hint">
           <Sparkles size={13} /> {hint}
@@ -1131,6 +1157,11 @@ export function PostCard({
               <button role="menuitem" onClick={() => { setMenu(false); share(); }}>
                 <Share2 size={15} /> แชร์
               </button>
+              {p.mine && p.can_delete && ctx.member.role !== "viewer" && (
+                <button role="menuitem" onClick={() => { setMenu(false); setEditing(true); }}>
+                  <Pencil size={15} /> แก้ไขโพสต์
+                </button>
+              )}
               {p.can_delete && (
                 <button
                   role="menuitem"

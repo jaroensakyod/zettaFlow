@@ -312,7 +312,7 @@ export async function companyCover(ctx: Context, companyId: string) {
 }
 
 // ---------- Writes ----------
-export async function feedPost(ctx: Context, form: FormData) {
+export async function feedPost(ctx: Context, form: FormData, editId?: string) {
   assert(canPost(ctx), "ผู้ชมโพสต์ไม่ได้", 403);
   const input = postSchema.parse({
     kind: form.get("kind") || "post",
@@ -321,8 +321,12 @@ export async function feedPost(ctx: Context, form: FormData) {
   });
   if (input.kind !== "post") assert(input.meta.title, "ใส่หัวข้อประกาศ");
   const files = form.getAll("images").filter((f): f is File => f instanceof File && f.size > 0);
-  assert(files.length <= FEED_MAX_IMAGES, `แนบรูปได้สูงสุด ${FEED_MAX_IMAGES} รูป`);
-  const id = randomUUID(),
+  const paths = z.array(z.string().max(128)).max(FEED_MAX_IMAGES);
+  const before = editId ? paths.parse(JSON.parse(String(form.get("before") || "null"))) : [];
+  const keep = editId ? paths.parse(form.getAll("keep")) : [];
+  assert(keep.every(path => before.includes(path)) && new Set(keep).size === keep.length, "รูปภาพไม่ถูกต้อง");
+  assert(files.length + keep.length <= FEED_MAX_IMAGES, `แนบรูปได้สูงสุด ${FEED_MAX_IMAGES} รูป`);
+  const id = editId ? z.uuid().parse(editId) : randomUUID(),
     images: { path: string; bytes: Buffer; mime: string }[] = [];
   for (const [n, file] of files.entries()) {
     const ext = imageTypes[file.type];
@@ -330,14 +334,24 @@ export async function feedPost(ctx: Context, form: FormData) {
     assert(file.size <= 1500000, "รูปละไม่เกิน 1.5 MB");
     const bytes = Buffer.from(await file.arrayBuffer());
     assert(validImage(bytes, file.type), "ไฟล์รูปไม่ถูกต้อง");
-    images.push({ path: `${ctx.company.id}/${id}/${n}.${ext}`, bytes, mime: file.type });
+    images.push({ path: `${ctx.company.id}/${id}/${n}${editId ? "-" + randomUUID() : ""}.${ext}`, bytes, mime: file.type });
   }
+  const nextImages = [...keep, ...images.map(i => i.path)];
+  const changes = { body: input.body, meta: input.meta, images: nextImages };
   if (ctx.demo) {
     const root = resolve(".data/demo-files/posts");
     await mkdir(root, { recursive: true });
     for (const img of images) await writeFile(resolve(root, img.path.replaceAll("/", "_")), img.bytes);
     return demoMutate((s: DemoState & DemoFeed) => {
       seedFeed(s);
+      if (editId) {
+        const current = s.feedPosts!.find(p => p.id === id && p.company_id === ctx.company.id && !p.archived_at);
+        assert(current, "ไม่พบโพสต์", 404);
+        assert(demoView(ctx, s, current).can_delete, "ไม่มีสิทธิ์แก้ไขโพสต์", 403);
+        assert(current.kind === input.kind && JSON.stringify(current.images) === JSON.stringify(before), "โพสต์เปลี่ยนแล้ว กรุณาโหลดใหม่", 409);
+        Object.assign(current, changes);
+        return changes;
+      }
       const post: DemoPost = { id, company_id: ctx.company.id, author_id: ctx.user.id, author_name: ctx.user.name, kind: input.kind as FeedKind, body: input.body, meta: input.meta, images: images.map((i) => i.path), created_at: new Date().toISOString() };
       s.feedPosts!.push(post);
       return demoView(ctx, s, post);
@@ -351,17 +365,25 @@ export async function feedPost(ctx: Context, form: FormData) {
       dbError(error);
     }
   }
-  const { error } = await sb.rpc("feed_post", {
+  const args = {
     p_company: ctx.company.id,
     p_id: id,
     p_kind: input.kind,
     p_body: input.body,
     p_meta: input.meta,
-    p_images: images.map((i) => i.path),
-  });
+    p_images: nextImages,
+  };
+  const { error } = editId
+    ? await sb.rpc("feed_edit", { ...args, p_before: before })
+    : await sb.rpc("feed_post", args);
   if (error) {
     if (images.length) await sb.storage.from(BUCKET).remove(images.map((i) => i.path));
     dbError(error);
+  }
+  if (editId) {
+    const removed = before.filter(path => !keep.includes(path));
+    if (removed.length) await sb.storage.from(BUCKET).remove(removed);
+    return changes;
   }
   return { id };
 }
@@ -485,7 +507,7 @@ export async function feedAlerts(ctx: Context): Promise<FeedAlert[]> {
 
 // ---------- Media ----------
 export async function feedImage(ctx: Context, path: string) {
-  assert(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9]\.(webp|png|jpg)$/.test(path), "ไม่พบรูป", 404);
+  assert(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9](?:-[0-9a-f-]{36})?\.(webp|png|jpg)$/.test(path), "ไม่พบรูป", 404);
   const ext = path.split(".").pop()!,
     mime = Object.keys(imageTypes).find((k) => imageTypes[k] === ext)!;
   if (ctx.demo)

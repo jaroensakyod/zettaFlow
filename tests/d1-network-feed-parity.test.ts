@@ -17,6 +17,7 @@ const P1 = post(1),
 
 const d1: D1Fns = {
   feed_post: feed.feedPost,
+  feed_edit: feed.feedEdit,
   feed_delete: feed.feedDelete,
   feed_comment: feed.feedComment,
   feed_like: feed.feedLike,
@@ -145,6 +146,13 @@ test("feed_* on D1 match Postgres step for step", async () => {
       { as: "bob", fn: "feed_list", args: () => ["saved"] },
       // Deleting: the author or the owner of the posting company.
       { as: "carol", fn: "feed_delete", self: false, args: () => [P4] },
+      { as: "amy", fn: "feed_edit", args: () => [P1, "post", "no", {}, [], []] },
+      { as: "bob", fn: "feed_edit", args: () => [P1, "post", "no", {}, [], []] },
+      { as: "vic", fn: "feed_edit", args: () => [P1, "post", "no", {}, [], []] },
+      { as: "alice", fn: "feed_edit", args: () => [P1, "post", "stale", {}, [], []] },
+      { as: "alice", fn: "feed_edit", args: () => [P1, "post", "foreign", {}, [img(B,P1,0)], [img(A,P1,0), `${A}/${P1}/1.png`]] },
+      { as: "alice", fn: "feed_edit", args: () => [P1, "post", "แก้ไขข้อความ", {title:"ใหม่"}, [img(A,P1,0), `${A}/${P1}/0-${P3}.jpg`], [img(A,P1,0), `${A}/${P1}/1.png`]] },
+      { as: "alice", fn: "feed_list" },
       { as: "amy", fn: "feed_delete", self: false, args: () => [P1] },
       { as: "bob", fn: "feed_delete", self: false, args: () => [P4] },
       { as: "bob", fn: "feed_delete", self: false, args: () => [P4] },
@@ -174,6 +182,9 @@ test("feed_* on D1 match Postgres step for step", async () => {
     ];
     const norm = labeller(h, { [P1]: "P1", [P2]: "P2", [P3]: "P3", [P4]: "P4", [P5]: "P5", [P10]: "P10", [NOPE]: "NOPE", "30000000-0000-4000-8000-000000000001": "PK1", "30000000-0000-4000-8000-000000000002": "PK2" });
     const n = await runSteps(h, steps, d1, norm);
+    const [edited] = await h.tenant("alice").selectGlobal("company_posts", { where: { id: P1 } });
+    assert.equal(edited.body, "แก้ไขข้อความ");
+    assert.deepEqual(edited.images, [img(A, P1, 0), `${A}/${P1}/0-${P3}.jpg`]);
     await sameRows(h, norm, "company_posts", ["id", "company_id", "author_id", "author_name", "kind", "body", "meta", "images", "archived_at"]);
     await sameRows(h, norm, "post_comments", ["post_id", "company_id", "author_id", "author_name", "body"]);
     await sameRows(h, norm, "post_likes", ["post_id", "user_id"]);

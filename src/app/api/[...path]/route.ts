@@ -486,6 +486,10 @@ async function handle(req: NextRequest) {
       }
       if (path[1] === "follow")
         return response({ following: await feedFollow(ctx, path[2]) });
+      if (method === "PATCH" && path.length === 2) {
+        assert(Number(req.headers.get("content-length") || 0) <= 4500000, "รูปรวมกันใหญ่เกินไป", 413);
+        return response(await feedPost(ctx, await req.formData(), path[1]));
+      }
       if (!path[1]) {
         if (method === "GET")
           return response(

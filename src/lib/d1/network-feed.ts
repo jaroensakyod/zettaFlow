@@ -27,6 +27,13 @@ export async function feedPost(t: Tenant, id: string, kind: string, body: string
   const c = t.viewer.companyId,
     role = await myRole(t);
   if (role === null || role === "viewer") fail("ไม่มีสิทธิ์โพสต์ในนามบริษัทนี้", 403);
+  const {text, m, imgs} = validatePost(c, id, kind, body, meta, images);
+  const row: Post = { id, company_id: c, author_id: t.viewer.userId, author_name: (await feedAuthor(t)) as string, kind, body: text, meta: m as Data, images: imgs, created_at: stamp(), archived_at: null };
+  await t.atomic([t.insertGlobalStmt("company_posts", row)]);
+  return row;
+}
+
+function validatePost(c: string, id: string, kind: string, body: string | null, meta: unknown, images: string[] | null, edit = false) {
   if (!["post", "job", "partner"].includes(kind)) fail("ประเภทโพสต์ไม่ถูกต้อง");
   const text = trim(body ?? "");
   if (len(text) < 1 || len(text) > 5000) fail("เขียนข้อความโพสต์ 1–5000 ตัวอักษร");
@@ -36,11 +43,27 @@ export async function feedPost(t: Tenant, id: string, kind: string, body: string
   if (jsonbType(m) !== "object" || len(jsonbText(m)) > 1000) fail("ข้อมูลประกาศไม่ถูกต้อง");
   const imgs = images ?? [];
   if (imgs.length > 10) fail("แนบรูปได้สูงสุด 10 รูป");
-  const re = new RegExp("^" + c + "/" + id + "/[0-9]\\.(webp|png|jpg)$");
+  const suffix = edit ? "(?:-[0-9a-f-]{36})?" : "";
+  const re = new RegExp("^" + c + "/" + id + "/[0-9]" + suffix + "\\.(webp|png|jpg)$");
   for (const i of imgs) if (!re.test(i)) fail("รูปภาพไม่ถูกต้อง");
-  const row: Post = { id, company_id: c, author_id: t.viewer.userId, author_name: (await feedAuthor(t)) as string, kind, body: text, meta: m as Data, images: imgs, created_at: stamp(), archived_at: null };
-  await t.atomic([t.insertGlobalStmt("company_posts", row)]);
-  return row;
+  return {text, m, imgs};
+}
+
+export async function feedEdit(t: Tenant, id: string, kind: string, body: string, meta: unknown, images: string[], before: string[]) {
+  const c = t.viewer.companyId;
+  const role = await myRole(t);
+  const p = await livePost(t, id);
+  if (!p || p.company_id !== c) fail("ไม่พบโพสต์", 404);
+  if (!role || role === "viewer" || (role !== "owner" && p.author_id !== t.viewer.userId))
+    fail("ไม่มีสิทธิ์แก้ไขโพสต์", 403);
+  if (kind !== p.kind || JSON.stringify(before) !== JSON.stringify(p.images))
+    fail("โพสต์เปลี่ยนแล้ว กรุณาโหลดใหม่", 409);
+  const { text, m, imgs } = validatePost(c, id, kind, body, meta, images, true);
+  const where = { id, company_id: c, archived_at: null };
+  await t.atomic([
+    t.guardGlobalStmt("company_posts", { ...where, images: before }),
+    t.updateGlobalStmt("company_posts", where, { body: text, meta: m, images: imgs }),
+  ]);
 }
 
 /** feed_delete(post): the author, or the owner of the posting company, archives it. */
