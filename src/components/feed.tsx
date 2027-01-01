@@ -1,4 +1,5 @@
 "use client";
+import { prepareFeedPhoto } from "@/lib/feed-photo";
 import { StoryRail } from "./story-rail";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -92,24 +93,6 @@ export const headline = (p: FeedPost) => p.meta.title || p.body.split("\n")[0];
 // Body text under the headline: the whole body when the post has its own title, else what follows the first line.
 const excerpt = (p: FeedPost) =>
   p.meta.title ? p.body : p.body.slice(p.body.split("\n")[0].length).trim();
-// Re-encodes a photo as WebP of at most ~400 KB (1600px, smaller if needed), so 10 photos fit one upload (4.5 MB).
-const PHOTO_BYTES = 400000;
-async function shrink(file: File) {
-  const bitmap = await createImageBitmap(file),
-    canvas = document.createElement("canvas");
-  for (const side of [1600, 1280, 1024]) {
-    const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    for (const quality of [0.82, 0.7, 0.55]) {
-      const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", quality));
-      if (blob && blob.size <= PHOTO_BYTES) return blob;
-    }
-  }
-  throw Error("รูปใหญ่เกินไป");
-}
-
 /** Business type filter options: each group as a whole, then its types. */
 export function IndustryOptions() {
   return (
@@ -798,6 +781,7 @@ export function Composer({
     [body, setBody] = useState(""),
     [meta, setMeta] = useState({ title: "", location: "", budget: "", employment: "full" }),
     [preparing, setPreparing] = useState(false),
+    [photoError, setPhotoError] = useState(""),
     [images, setImages] = useState<{ blob: Blob; url: string }[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -814,7 +798,7 @@ export function Composer({
         className="net-composer"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (busy || preparing || !body.trim()) return;
+          if (busy || preparing || photoError || !body.trim()) return;
           setBusy(true);
           try {
             const form = new FormData();
@@ -825,7 +809,10 @@ export function Composer({
               "meta",
               JSON.stringify(kind === "post" ? { title: meta.title } : kind === "job" ? meta : rest),
             );
-            images.forEach((img, n) => form.append("images", img.blob, `${n}.webp`));
+            images.forEach(({ blob }, n) => {
+              const ext = blob.type === "image/jpeg" ? "jpg" : blob.type === "image/png" ? "png" : "webp";
+              form.append("images", blob, `${n}.${ext}`);
+            });
             const r = await fetch("/api/feed", { method: "POST", body: form });
             const data = await r.json();
             if (!r.ok) throw Error(data.error);
@@ -929,7 +916,7 @@ export function Composer({
               <button type="button" className="net-add-image" disabled={preparing || busy} onClick={() => fileRef.current?.click()}>
                 <>
                   <ImagePlus size={24} />
-                  <span>เพิ่มรูปภาพ<small>แตะเพื่อเลือกจากเครื่อง</small></span>
+                  <span>{preparing ? "กำลังย่อรูป…" : "เพิ่มรูปภาพ"}<small>ย่อรูปให้อัตโนมัติ</small></span>
                   <b>{images.length} / {FEED_MAX_IMAGES}</b>
                 </>
               </button>
@@ -937,25 +924,32 @@ export function Composer({
             <input
               ref={fileRef}
               type="file"
-              accept="image/png,image/jpeg,image/webp"
+              accept="image/png,image/jpeg,image/webp,image/heic,image/heif"
+              disabled={busy || preparing}
               multiple
               className="sr-only"
               tabIndex={-1}
               onChange={async (e) => {
+                const files = Array.from(e.target.files || []);
+                if (!files.length) return;
                 setPreparing(true);
-                const picked = [...(e.target.files || [])].slice(0, FEED_MAX_IMAGES - images.length);
+                setError("");
+                const picked = files.slice(0, FEED_MAX_IMAGES - images.length);
                 e.target.value = "";
+                const failures: string[] = [];
                 try {
-                  const out: { blob: Blob; url: string }[] = [];
                   for (const f of picked) {
-                    const blob = await shrink(f);
-                    const url = URL.createObjectURL(blob);
-                    urls.current.push(url);
-                    out.push({ blob, url });
+                    try {
+                      const blob = await prepareFeedPhoto(f);
+                      const url = URL.createObjectURL(blob);
+                      urls.current.push(url);
+                      setImages((list) => [...list, { blob, url }]);
+                    } catch (err) {
+                      failures.push(f.name + " · " + (err as Error).message);
+                    }
                   }
-                  setImages((list) => [...list, ...out]);
-                } catch (err) {
-                  setError((err as Error).message);
+                  if (files.length > picked.length) failures.push(`เลือกได้สูงสุด ${FEED_MAX_IMAGES} รูป`);
+                  setPhotoError(failures.join(" / "));
                 } finally {
                   setPreparing(false);
                 }
@@ -963,6 +957,14 @@ export function Composer({
             />
           </div>
         </div>
+        {photoError && (
+          <div className="form-error" role="alert" style={{ overflowWrap: "anywhere" }}>
+            {photoError}{" "}
+            <button type="button" onClick={() => setPhotoError("")}>
+              {images.length ? "ใช้เฉพาะรูปที่เพิ่มได้" : "โพสต์โดยไม่มีรูป"}
+            </button>
+          </div>
+        )}
         <p className="form-error" role="alert">
           {error}
         </p>
@@ -974,7 +976,7 @@ export function Composer({
           }}>
             {reviewing ? <><ChevronLeft size={18} />แก้ไข</> : <><Eye size={18} />ดูตัวอย่าง</>}
           </button>
-          <button className="primary" disabled={busy || preparing || !body.trim()}>
+          <button className="primary" disabled={busy || preparing || !!photoError || !body.trim()}>
             <Send size={18} />{busy ? "กำลังลง…" : "ลงอัปเดต"}
           </button>
         </div>
